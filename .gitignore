@@ -31,6 +31,14 @@ Desktop.ini
 #浏览器缓存
 *.crdownload
 bak/
-apk-build/
 .workbuddy/
 *.apk
+
+# Android 构建环境：SDK、签名密钥、assets 副本与中间产物不入库
+apk-build/sdk/
+apk-build/release.keystore
+apk-build/app/assets/
+apk-build/build/
+apk-build/dist/
+apk-build/gen/
+apk-build/obj/

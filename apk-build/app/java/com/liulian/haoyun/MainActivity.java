@@ -1,0 +1,865 @@
+package com.liulian.haoyun;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Base64;
+import android.view.View;
+import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * WebView 壳活动：加载打包在 assets 中的单文件应用（好孕日记）。
+ *
+ * 在 v1.0.0 基础上新增：
+ * 1. 原生备份导出：JS 调 AndroidBridge.saveFile()，弹出系统「另存为」，
+ *    把 JSON / CSV 写入用户选择的位置（SAF，无需存储权限）；
+ * 2. 导入备份：实现 onShowFileChooser，让页面的 <input type="file">
+ *    能唤起系统文件选择器，FileReader 正常读取所选备份文件；
+ * 3. JS 对话框支持：实现 onJsAlert / onJsConfirm，
+ *    导入前「覆盖确认」等 confirm() 弹窗才能正常出现；
+ * 4. 清单声明旧版读写存储权限（API 32 及以下生效，SAF 本身免权限）；
+ * 5. 数据层改用 SQLite：kv 表存整份 JSON，突破 localStorage 容量上限，
+ *    首次升级自动迁移旧 localStorage 数据；JSON 导入导出保持不变。
+ */
+public class MainActivity extends Activity {
+
+    /** 系统另存为请求码 */
+    private static final int REQ_SAVE_FILE = 1001;
+    /** 系统选择文件请求码（导入备份用） */
+    private static final int REQ_PICK_FILE = 1002;
+    /** 相册读取权限请求码 */
+    private static final int REQ_READ_PERMISSION = 1003;
+
+    private WebView webView;
+
+    /** 待写入的导出数据（文件名 / base64 内容 / MIME 类型） */
+    private String pendingSaveName;
+    private String pendingSaveB64;
+    private String pendingSaveMime;
+
+    /**
+     * 文件选择回调（onShowFileChooser 挂起时持有）。
+     * 用 static 是因为部分机型（如红米 HyperOS）调起相册时 Activity 会被重建，
+     * 普通成员字段会随旧实例丢失，导致选完照片后 onActivityResult 里取不到回调，
+     * 结果无处回传，页面表现为「点确定后什么都没有」。
+     */
+    private static ValueCallback<Uri[]> pendingFileCallback;
+
+    @Override
+    @SuppressLint("SetJavaScriptEnabled")
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // 创建 WebView 并完成基础配置
+        webView = new WebView(this);
+        setContentView(webView);
+
+        // 状态栏颜色与应用主题色一致（#fbf7f6），文字用深色
+        Window window = getWindow();
+        window.setStatusBarColor(Color.parseColor("#fbf7f6"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);          // 应用逻辑全部由 JS 驱动
+        settings.setDomStorageEnabled(true);          // 启用 localStorage 持久化
+        settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);         // 允许读取用户选择的文件
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setTextZoom(100);                    // 固定字号，避免系统缩放打乱布局
+
+        // 所有链接都在本 WebView 内打开，不跳外部浏览器
+        webView.setWebViewClient(new WebViewClient());
+
+        // 文件选择器 + JS 弹窗支持
+        webView.setWebChromeClient(new ChromeClient());
+
+        // 注册原生桥：页面用它触发「另存为」导出备份
+        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+
+        webView.setBackgroundColor(Color.parseColor("#fbf7f6"));
+
+        // 仅在无历史状态时加载入口；有状态时交给 onRestoreInstanceState 恢复，
+        // 避免 Activity 重建时重复 loadUrl 把正在编辑的页面冲掉
+        if (savedInstanceState == null) {
+            webView.loadUrl("file:///android_asset/index.html");
+        }
+
+        // 启动时申请相册读取权限（小米等国产 ROM 对侧载应用默认不授权）
+        requestReadPermission();
+    }
+
+    /**
+     * 动态申请相册读取权限。Android 13+ 用 READ_MEDIA_IMAGES，
+     * 低版本用 READ_EXTERNAL_STORAGE，均已已在清单中按版本声明。
+     */
+    private void requestReadPermission() {
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ? "android.permission.READ_MEDIA_IMAGES"
+                : "android.permission.READ_EXTERNAL_STORAGE";
+        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{permission}, REQ_READ_PERMISSION);
+        }
+    }
+
+    /** 权限申请结果：被拒绝时给出提示，避免用户困惑相册为何打不开 */
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_READ_PERMISSION) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (!granted) {
+                Toast.makeText(this, "未获得相册权限，从相册添加照片可能失败，请在系统设置中授权",
+                        Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    /* ==================== 原生桥 ==================== */
+
+    /**
+     * 暴露给页面 JS 的原生能力。
+     * saveFile：把内容转 base64 传过来，弹出系统「另存为」，写入用户选择的文件。
+     */
+    private class AndroidBridge {
+
+        /** SQLite 数据库名：按实体拆表存储 */
+        private static final String DB_NAME = "haoyun.db";
+
+        /** 建表：档案单行 + 三类记录 + 产检子项/照片表；kv 保留用于旧版兼容 */
+        private SQLiteDatabase openDb() {
+            SQLiteDatabase db = openOrCreateDatabase(DB_NAME, MODE_PRIVATE, null);
+            db.execSQL("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS profile ("
+                    + "id INTEGER PRIMARY KEY CHECK(id=1), "
+                    + "name TEXT, lmp TEXT, edd TEXT, height TEXT, preWeight TEXT)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS labs ("
+                    + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, hcg TEXT, prog TEXT, "
+                    + "note TEXT, created INTEGER)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS weights ("
+                    + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, kg TEXT, note TEXT, "
+                    + "created INTEGER)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS exams ("
+                    + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, type TEXT, hospital TEXT, "
+                    + "result TEXT, note TEXT, created INTEGER)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS exam_items ("
+                    + "exam_id TEXT, seq INTEGER, n TEXT, v TEXT, u TEXT, "
+                    + "PRIMARY KEY(exam_id, seq))");
+            db.execSQL("CREATE TABLE IF NOT EXISTS exam_images ("
+                    + "exam_id TEXT, seq INTEGER, data TEXT, thumb TEXT, w INTEGER, h INTEGER, "
+                    + "PRIMARY KEY(exam_id, seq))");
+            return db;
+        }
+
+        /** 照片文件目录（应用私有空间，卸载时由系统清除） */
+        private static final String PHOTO_DIR = "photos";
+
+        private File getPhotosDir() {
+            File dir = new File(getFilesDir(), PHOTO_DIR);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            return dir;
+        }
+
+        /** 文件名安全化，避免备份里的异常 id 破坏文件名 */
+        private String safeName(String s) {
+            if (s == null) {
+                return "x";
+            }
+            return s.replaceAll("[^A-Za-z0-9_.-]", "_");
+        }
+
+        /** dataURL 解码为字节 */
+        private byte[] decodeDataUrl(String s) {
+            if (s == null) {
+                return new byte[0];
+            }
+            int comma = s.indexOf(',');
+            if (comma < 0 || !s.regionMatches(true, 0, "data:", 0, 5)) {
+                return new byte[0];
+            }
+            try {
+                return Base64.decode(s.substring(comma + 1), Base64.DEFAULT);
+            } catch (Exception e) {
+                return new byte[0];
+            }
+        }
+
+        /** dataURL 写入文件并返回文件名；已是文件名则原样返回 */
+        private String storePhoto(String value, String filename) {
+            if (value == null || value.isEmpty()) {
+                return "";
+            }
+            if (!value.startsWith("data:")) {
+                return value;
+            }
+            byte[] bytes = decodeDataUrl(value);
+            if (bytes.length == 0) {
+                return "";
+            }
+            FileOutputStream out = null;
+            try {
+                out = new FileOutputStream(new File(getPhotosDir(), filename));
+                out.write(bytes);
+                out.flush();
+                return filename;
+            } catch (Exception e) {
+                return "";
+            } finally {
+                try { if (out != null) out.close(); } catch (IOException ignored) { }
+            }
+        }
+
+        /** 文件读回 dataURL；文件缺失返回空串 */
+        private String fileToDataUrl(String filename) {
+            if (filename == null || filename.isEmpty()) {
+                return "";
+            }
+            File f = new File(getPhotosDir(), filename);
+            if (!f.exists()) {
+                return "";
+            }
+            FileInputStream in = null;
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try {
+                in = new FileInputStream(f);
+                byte[] chunk = new byte[8192];
+                int n;
+                while ((n = in.read(chunk)) > 0) {
+                    buf.write(chunk, 0, n);
+                }
+                return "data:image/jpeg;base64," + Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            } finally {
+                try { if (in != null) in.close(); } catch (IOException ignored) { }
+            }
+        }
+
+        /** 删除不再被数据库引用的照片文件 */
+        private void cleanupPhotos(java.util.Set<String> keep) {
+            File[] files = getPhotosDir().listFiles();
+            if (files == null) {
+                return;
+            }
+            for (File f : files) {
+                if (f.isFile() && !keep.contains(f.getName())) {
+                    f.delete();
+                }
+            }
+        }
+
+        /** 读取全部数据组装为 JSON；首次升级迁移旧 kv 数据；完全无数据返回空串 */
+        @JavascriptInterface
+        public String load() {
+            SQLiteDatabase db = null;
+            try {
+                db = openDb();
+                JSONObject root = readAll(db);
+                if (!hasStoredData(db, root) && hasKvData(db)) {
+                    String legacy = readKv(db);
+                    if (legacy != null && !legacy.isEmpty()) {
+                        writeAll(db, new JSONObject(legacy));
+                        return legacy;
+                    }
+                }
+                return hasStoredData(db, root) ? root.toString() : "";
+            } catch (Exception e) {
+                return "";
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /** 解析 JSON 拆入多表；事务保证一致性 */
+        @JavascriptInterface
+        public boolean save(String json) {
+            if (json == null) {
+                return false;
+            }
+            SQLiteDatabase db = null;
+            try {
+                db = openDb();
+                writeAll(db, new JSONObject(json));
+                return true;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /* ==================== 内部：JSON 与多表互转 ==================== */
+
+        /** 从各表读出并组装为页面所需的 state 结构 */
+        private JSONObject readAll(SQLiteDatabase db) throws Exception {
+            JSONObject root = new JSONObject();
+
+            JSONObject profile = new JSONObject();
+            Cursor c = db.rawQuery("SELECT name,lmp,edd,height,preWeight FROM profile WHERE id=1", null);
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    profile.put("name", c.getString(0));
+                    profile.put("lmp", c.getString(1));
+                    profile.put("edd", c.getString(2));
+                    profile.put("height", c.getString(3));
+                    profile.put("preWeight", c.getString(4));
+                }
+                c.close();
+            }
+            root.put("profile", profile);
+
+            JSONArray labs = new JSONArray();
+            c = db.rawQuery("SELECT id,date,hcg,prog,note,created FROM labs ORDER BY seq", null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", c.getString(0));
+                    o.put("date", c.getString(1));
+                    o.put("hcg", c.getString(2));
+                    o.put("prog", c.getString(3));
+                    o.put("note", c.getString(4));
+                    o.put("created", c.getLong(5));
+                    labs.put(o);
+                }
+                c.close();
+            }
+            root.put("labs", labs);
+
+            JSONArray weights = new JSONArray();
+            c = db.rawQuery("SELECT id,date,kg,note,created FROM weights ORDER BY seq", null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", c.getString(0));
+                    o.put("date", c.getString(1));
+                    o.put("kg", c.getString(2));
+                    o.put("note", c.getString(3));
+                    o.put("created", c.getLong(4));
+                    weights.put(o);
+                }
+                c.close();
+            }
+            root.put("weights", weights);
+
+            JSONArray exams = new JSONArray();
+            c = db.rawQuery("SELECT id,date,type,hospital,result,note,created FROM exams ORDER BY seq", null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    JSONObject o = new JSONObject();
+                    String examId = c.getString(0);
+                    o.put("id", examId);
+                    o.put("date", c.getString(1));
+                    o.put("type", c.getString(2));
+                    o.put("hospital", c.getString(3));
+                    o.put("result", c.getString(4));
+                    o.put("note", c.getString(5));
+                    o.put("created", c.getLong(6));
+
+                    JSONArray items = new JSONArray();
+                    Cursor ci = db.rawQuery("SELECT n,v,u FROM exam_items WHERE exam_id=? ORDER BY seq",
+                            new String[]{examId});
+                    if (ci != null) {
+                        while (ci.moveToNext()) {
+                            JSONObject it = new JSONObject();
+                            it.put("n", ci.getString(0));
+                            it.put("v", ci.getString(1));
+                            it.put("u", ci.getString(2));
+                            items.put(it);
+                        }
+                        ci.close();
+                    }
+                    o.put("items", items);
+
+                    JSONArray images = new JSONArray();
+                    Cursor cm = db.rawQuery("SELECT data,thumb,w,h FROM exam_images WHERE exam_id=? ORDER BY seq",
+                            new String[]{examId});
+                    if (cm != null) {
+                        while (cm.moveToNext()) {
+                            JSONObject im = new JSONObject();
+                            String dataVal = cm.getString(0);
+                            String thumbVal = cm.getString(1);
+                            /* 新版存文件名，旧版直接存 dataURL，统一转回 dataURL 给页面 */
+                            im.put("data", (dataVal != null && dataVal.startsWith("data:"))
+                                    ? dataVal : fileToDataUrl(dataVal));
+                            im.put("thumb", (thumbVal != null && thumbVal.startsWith("data:"))
+                                    ? thumbVal : fileToDataUrl(thumbVal));
+                            im.put("w", cm.getInt(2));
+                            im.put("h", cm.getInt(3));
+                            images.put(im);
+                        }
+                        cm.close();
+                    }
+                    o.put("images", images);
+                    exams.put(o);
+                }
+                c.close();
+            }
+            root.put("exams", exams);
+            return root;
+        }
+
+        /** 事务内清空各表再逐条写入，保持数组原有顺序 */
+        private void writeAll(SQLiteDatabase db, JSONObject root) throws Exception {
+            final java.util.Set<String> keepFiles = new java.util.HashSet<String>();
+            db.beginTransaction();
+            try {
+                db.execSQL("DELETE FROM kv");
+                db.execSQL("DELETE FROM profile");
+                db.execSQL("DELETE FROM labs");
+                db.execSQL("DELETE FROM weights");
+                db.execSQL("DELETE FROM exams");
+                db.execSQL("DELETE FROM exam_items");
+                db.execSQL("DELETE FROM exam_images");
+
+                JSONObject p = root.optJSONObject("profile");
+                ContentValues pv = new ContentValues();
+                pv.put("id", 1);
+                pv.put("name", p == null ? "" : p.optString("name", ""));
+                pv.put("lmp", p == null ? "" : p.optString("lmp", ""));
+                pv.put("edd", p == null ? "" : p.optString("edd", ""));
+                pv.put("height", p == null ? "" : p.optString("height", ""));
+                pv.put("preWeight", p == null ? "" : p.optString("preWeight", ""));
+                db.insertWithOnConflict("profile", null, pv, SQLiteDatabase.CONFLICT_REPLACE);
+
+                JSONArray labs = root.optJSONArray("labs");
+                if (labs != null) {
+                    for (int i = 0; i < labs.length(); i++) {
+                        JSONObject o = labs.getJSONObject(i);
+                        ContentValues cv = new ContentValues();
+                        cv.put("seq", i);
+                        cv.put("id", o.optString("id", ""));
+                        cv.put("date", o.optString("date", ""));
+                        cv.put("hcg", o.optString("hcg", ""));
+                        cv.put("prog", o.optString("prog", ""));
+                        cv.put("note", o.optString("note", ""));
+                        cv.put("created", o.optLong("created", 0L));
+                        db.insertWithOnConflict("labs", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                    }
+                }
+
+                JSONArray weights = root.optJSONArray("weights");
+                if (weights != null) {
+                    for (int i = 0; i < weights.length(); i++) {
+                        JSONObject o = weights.getJSONObject(i);
+                        ContentValues cv = new ContentValues();
+                        cv.put("seq", i);
+                        cv.put("id", o.optString("id", ""));
+                        cv.put("date", o.optString("date", ""));
+                        cv.put("kg", o.optString("kg", ""));
+                        cv.put("note", o.optString("note", ""));
+                        cv.put("created", o.optLong("created", 0L));
+                        db.insertWithOnConflict("weights", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+                    }
+                }
+
+                JSONArray exams = root.optJSONArray("exams");
+                if (exams != null) {
+                    for (int i = 0; i < exams.length(); i++) {
+                        JSONObject o = exams.getJSONObject(i);
+                        String examId = o.optString("id", "");
+                        ContentValues cv = new ContentValues();
+                        cv.put("seq", i);
+                        cv.put("id", examId);
+                        cv.put("date", o.optString("date", ""));
+                        cv.put("type", o.optString("type", ""));
+                        cv.put("hospital", o.optString("hospital", ""));
+                        cv.put("result", o.optString("result", ""));
+                        cv.put("note", o.optString("note", ""));
+                        cv.put("created", o.optLong("created", 0L));
+                        db.insertWithOnConflict("exams", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+
+                        JSONArray items = o.optJSONArray("items");
+                        if (items != null) {
+                            for (int j = 0; j < items.length(); j++) {
+                                JSONObject it = items.getJSONObject(j);
+                                ContentValues icv = new ContentValues();
+                                icv.put("exam_id", examId);
+                                icv.put("seq", j);
+                                icv.put("n", it.optString("n", ""));
+                                icv.put("v", it.optString("v", ""));
+                                icv.put("u", it.optString("u", ""));
+                                db.insertWithOnConflict("exam_items", null, icv,
+                                        SQLiteDatabase.CONFLICT_REPLACE);
+                            }
+                        }
+
+                        JSONArray images = o.optJSONArray("images");
+                        if (images != null) {
+                            for (int j = 0; j < images.length(); j++) {
+                                JSONObject im = images.getJSONObject(j);
+                                String base = safeName(examId) + "_" + j;
+                                String dataFile = storePhoto(im.optString("data", ""), base + "_d.jpg");
+                                String thumbFile = storePhoto(im.optString("thumb", ""), base + "_t.jpg");
+                                if (!dataFile.isEmpty()) {
+                                    keepFiles.add(dataFile);
+                                }
+                                if (!thumbFile.isEmpty()) {
+                                    keepFiles.add(thumbFile);
+                                }
+                                ContentValues mcv = new ContentValues();
+                                mcv.put("exam_id", examId);
+                                mcv.put("seq", j);
+                                mcv.put("data", dataFile);
+                                mcv.put("thumb", thumbFile);
+                                mcv.put("w", im.optInt("w", 0));
+                                mcv.put("h", im.optInt("h", 0));
+                                db.insertWithOnConflict("exam_images", null, mcv,
+                                        SQLiteDatabase.CONFLICT_REPLACE);
+                            }
+                        }
+                    }
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            /* 事务提交后再清理无引用文件，避免中途失败把照片删掉 */
+            cleanupPhotos(keepFiles);
+        }
+
+        /** 是否已有存储记录：profile 行存在即算，避免删空后旧数据复活 */
+        private boolean hasStoredData(SQLiteDatabase db, JSONObject root) {
+            Cursor c = db.rawQuery("SELECT COUNT(*) FROM profile WHERE id=1", null);
+            boolean hasProfile = false;
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    hasProfile = c.getInt(0) > 0;
+                }
+                c.close();
+            }
+            if (hasProfile) {
+                return true;
+            }
+            return nonEmpty(root, "labs") || nonEmpty(root, "weights") || nonEmpty(root, "exams");
+        }
+
+        private boolean nonEmpty(JSONObject root, String key) {
+            JSONArray a = root.optJSONArray(key);
+            return a != null && a.length() > 0;
+        }
+
+        /** 旧版单表 kv 是否还有数据（用于平滑迁移） */
+        private boolean hasKvData(SQLiteDatabase db) {
+            Cursor c = db.rawQuery("SELECT COUNT(*) FROM kv WHERE k='state'", null);
+            boolean has = false;
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    has = c.getInt(0) > 0;
+                }
+                c.close();
+            }
+            return has;
+        }
+
+        private String readKv(SQLiteDatabase db) {
+            Cursor c = db.rawQuery("SELECT v FROM kv WHERE k='state'", null);
+            String v = "";
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    v = c.getString(0);
+                }
+                c.close();
+            }
+            return v == null ? "" : v;
+        }
+
+        @JavascriptInterface
+        public void saveFile(String filename, String base64Content, String mime) {
+            // 保存前先清掉上一次未完成的请求，避免错乱
+            pendingSaveName  = (filename == null || filename.isEmpty()) ? "backup.json" : filename;
+            pendingSaveB64   = base64Content == null ? "" : base64Content;
+            pendingSaveMime  = (mime == null || mime.isEmpty()) ? "application/octet-stream" : mime;
+
+            // 另存为意图：由用户选择保存位置；文件名作为默认建议名
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(pendingSaveMime);
+            intent.putExtra(Intent.EXTRA_TITLE, pendingSaveName);
+
+            try {
+                startActivityForResult(intent, REQ_SAVE_FILE);
+            } catch (Exception e) {
+                // 设备不支持 ACTION_CREATE_DOCUMENT 时回调失败
+                notifySaveResult(false);
+            }
+        }
+    }
+
+    /** 通知页面保存结果（JS 侧用 window.__onNativeSaveDone 接收） */
+    private void notifySaveResult(final boolean ok) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                String js = "window.__onNativeSaveDone && window.__onNativeSaveDone(" + ok + ")";
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    /* ==================== ChromeClient：文件选择 + JS 弹窗 ==================== */
+
+    private class ChromeClient extends WebChromeClient {
+
+        /**
+         * 页面 <input type="file"> 点击时唤起系统文件选择器。
+         * 兼容红米 HyperOS：不直接用 params.createIntent()（部分 ROM 上多选参数缺失、
+         * 返回的 Uri 无读取权限），改为手动构造 GET_CONTENT 并声明多选与持久授权。
+         */
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                         FileChooserParams params) {
+            if (pendingFileCallback != null) {
+                pendingFileCallback.onReceiveValue(null);
+            }
+            pendingFileCallback = callback;
+
+            // 保留系统默认 intent：拍照(capture)场景能正确调起相机，不被破坏
+            Intent intent = params.createIntent();
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+            boolean capture = params.isCaptureEnabled();
+            boolean multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+            if (multiple) {
+                // 相册多选：部分 ROM 的默认 intent 不带此参数，显式补上
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            }
+
+            try {
+                // 拍照直达相机；相册与文件导入走应用选择框，兼容国产 ROM 默认选择器
+                if (capture) {
+                    startActivityForResult(intent, REQ_PICK_FILE);
+                } else {
+                    startActivityForResult(Intent.createChooser(intent, "选择图片"), REQ_PICK_FILE);
+                }
+            } catch (Exception e) {
+                pendingFileCallback = null;
+                return false;
+            }
+            return true;
+        }
+
+        /** 页面 alert()：用系统对话框呈现 */
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            // 注：javac 直编模式下不支持 lambda，统一用匿名内部类
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setPositiveButton("确定", new AlertOk(result))
+                    .setOnCancelListener(new Cancel(result))
+                    .show();
+            return true;
+        }
+
+        /** 页面 confirm()：导入覆盖确认等场景依赖此弹窗 */
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setPositiveButton("确定", new AlertOk(result))
+                    .setNegativeButton("取消", new Cancel(result))
+                    .setOnCancelListener(new Cancel(result))
+                    .show();
+            return true;
+        }
+    }
+
+    /** JS 弹窗「确定」按钮：关闭并返回 true */
+    private static class AlertOk implements android.content.DialogInterface.OnClickListener {
+        private final JsResult result;
+        AlertOk(JsResult result) { this.result = result; }
+        @Override
+        public void onClick(android.content.DialogInterface d, int which) { result.confirm(); }
+    }
+
+    /** JS 弹窗「取消」按钮（同时支持点击取消与对话框关闭取消）：返回 false */
+    private static class Cancel implements android.content.DialogInterface.OnCancelListener,
+            android.content.DialogInterface.OnClickListener {
+        private final JsResult result;
+        Cancel(JsResult result) { this.result = result; }
+        @Override
+        public void onCancel(android.content.DialogInterface d) { result.cancel(); }
+        @Override
+        public void onClick(android.content.DialogInterface d, int which) { result.cancel(); }
+    }
+
+    /* ==================== Activity 结果处理 ==================== */
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQ_SAVE_FILE) {
+            // 用户取消或未选择位置：直接回调失败并清空待写数据
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+                pendingSaveName = pendingSaveB64 = pendingSaveMime = null;
+                notifySaveResult(false);
+                return;
+            }
+            writeFile(data.getData());
+            return;
+        }
+
+        if (requestCode == REQ_PICK_FILE) {
+            if (pendingFileCallback != null) {
+                Uri[] result = parsePickedUris(resultCode, data);
+                pendingFileCallback.onReceiveValue(result);
+                pendingFileCallback = null;
+            }
+        }
+    }
+
+    /**
+     * 手动解析文件选择结果，兼容国产 ROM 的多选返回。
+     * 单选走 data.getData()，多选走 data.getClipData()；
+     * 两者都可能为空（用户取消），此时回传 null 让页面 change 事件不触发。
+     */
+    private Uri[] parsePickedUris(int resultCode, Intent data) {
+        if (resultCode != RESULT_OK || data == null) {
+            return null;
+        }
+        java.util.List<Uri> uris = new java.util.ArrayList<Uri>();
+
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri u = clip.getItemAt(i).getUri();
+                if (u != null) {
+                    uris.add(u);
+                }
+            }
+        } else {
+            Uri single = data.getData();
+            if (single != null) {
+                uris.add(single);
+            }
+        }
+
+        if (uris.isEmpty()) {
+            return null;
+        }
+
+        // 逐个主动授予读权限，确保 WebView 的 FileReader 能读取 content Uri
+        for (Uri u : uris) {
+            try {
+                getContentResolver().takePersistableUriPermission(
+                        u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {
+                // 部分 Uri 不支持持久授权，忽略即可，临时授权仍在
+            }
+        }
+        return uris.toArray(new Uri[0]);
+    }
+
+    /** 把待保存的 base64 内容解码后写入用户选择的 Uri */
+    private void writeFile(Uri uri) {
+        boolean ok = false;
+        OutputStream out = null;
+        try {
+            byte[] bytes = Base64.decode(pendingSaveB64, Base64.DEFAULT);
+            out = getContentResolver().openOutputStream(uri);
+            if (out != null) {
+                out.write(bytes);
+                out.flush();
+                ok = true;
+            }
+        } catch (Exception e) {
+            ok = false;
+        } finally {
+            try { if (out != null) out.close(); } catch (IOException ignored) { }
+            pendingSaveName = pendingSaveB64 = pendingSaveMime = null;
+        }
+        notifySaveResult(ok);
+        if (ok) {
+            Toast.makeText(this, "文件已保存", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* ==================== 生命周期 ==================== */
+
+    @Override
+    public void onBackPressed() {
+        // 页面内存在历史记录时先回退网页，否则退出应用
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    /**
+     * Activity 因相机/相册等外部意图被系统重建时，保存 WebView 状态。
+     * 这样即使个别机型忽略了 configChanges，页面也不会重新 loadUrl，
+     * 正在编辑中的表单和已选照片得以保留。
+     */
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (webView != null) {
+            Bundle state = new Bundle();
+            webView.saveState(state);
+            outState.putBundle("webview_state", state);
+        }
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        // 有保存的 WebView 状态时恢复它，避免 onCreate 里的 loadUrl 覆盖
+        Bundle state = savedInstanceState.getBundle("webview_state");
+        if (webView != null && state != null) {
+            webView.restoreState(state);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // 释放 WebView 资源，避免内存泄漏
+        if (webView != null) {
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+}

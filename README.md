@@ -107,12 +107,12 @@ python -m http.server 8000
 
 ## Android APK 构建
 
-APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。
+APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 4` / `versionName 1.3.0`
+- 当前版本：`versionCode 5` / `versionName 1.3.1`
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
-- 应用无网络权限；仅声明 API 32 及以下的读写存储权限，文件保存/选择通过 SAF 完成
+- 应用无网络权限；照片从相册添加需在 Android 13+ 授予 `READ_MEDIA_IMAGES`（低版本为 `READ_EXTERNAL_STORAGE`），启动时动态申请；小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许。文件保存/选择通过 SAF 完成
 
 构建流程：
 
@@ -131,7 +131,8 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 
 - `AndroidBridge.saveFile(filename, base64, mime)`：弹出系统「另存为」，写入导出文件（JSON / CSV）
 - `AndroidBridge.load()` / `save(json)`：页面传整份 state JSON，原生层拆入 SQLite 各表并在读取时还原；照片在原生层与私有目录文件互转，页面侧无感知
-- `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）
+- `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）。相册多选改手动解析 `getData` / `getClipData` 两条路径并主动授予 Uri 读权限，兼容小米 HyperOS 等国产 ROM；拍照场景保留系统相机 intent 不受影响
+- 启动时动态申请相册读取权限（Android 13+ 为 `READ_MEDIA_IMAGES`，低版本为 `READ_EXTERNAL_STORAGE`），拒绝时给出提示
 - `onJsAlert` / `onJsConfirm`：页面 `alert()`、`confirm()` 弹窗正常显示
 - 补全 `configChanges` 并保存 WebView 状态，调起相机时页面不会被重建导致未保存的照片丢失
 - 启用 JavaScript；App 内数据走 SQLite，`localStorage` 仅用于浏览器回退和旧数据迁移
@@ -145,6 +146,7 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 | v1.1.0 | 2026-11-18 | 新增备份导出 / 导入，接入原生「另存为」与文件选择器                                 |
 | v1.2.0 | 2026-11-23 | 新增产检报告照片：拍摄 / 相册、压缩存储、缩略图、全屏查看                           |
 | v1.3.0 | 2026-11-29 | 修复拍照后照片丢失；存储改用 SQLite 多表，照片存私有目录文件，JSON 导入导出保持不变 |
+| v1.3.1 | 2026-11-29 | 修复小米 HyperOS 相册多选添加照片无效；新增相册读取权限动态申请 |
 
 ## 兼容性
 
