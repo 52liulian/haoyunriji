@@ -2,8 +2,8 @@
 <!-- 应用清单：声明包名、版本、图标与主活动 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.liulian.haoyun"
-    android:versionCode="7"
-    android:versionName="1.4.1">
+    android:versionCode="8"
+    android:versionName="1.4.2">
 
     <!-- 相册读取权限：Android 13+ 用 READ_MEDIA_IMAGES，12 及以下用 READ_EXTERNAL_STORAGE。
          小米等国产 ROM 对侧载应用默认不授权，运行时会弹框申请 -->

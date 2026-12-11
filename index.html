@@ -255,7 +255,7 @@ main{padding:0 16px}
 .item-sub{font-size:12px;color:var(--ink2);margin-top:3px}
 .item-note{font-size:12.5px;color:var(--ink2);margin-top:5px;line-height:1.6}
 .item-ops{display:flex;gap:2px;flex:none}
-.item-ops .icon-btn{font-size:12.5px;width:26px;height:26px;color:var(--ink3)}
+.item-ops .icon-btn{font-size:12.5px;min-width:26px;height:26px;padding:0 5px;white-space:nowrap;color:var(--ink3)}
 .item-ops .icon-btn:hover{color:var(--brand-dark)}
 
 /* ===================== 弹层内二选一卡片 ===================== */
@@ -845,7 +845,7 @@ function loadState(){
 
 function saveState(){
   try{
-    var json = JSON.stringify(state);
+    var json = JSON.stringify(stateForStore());
     if(window.AndroidBridge && typeof window.AndroidBridge.save === 'function'){
       /* App 内写入 SQLite：容量远大于 localStorage，照片可稳定保存 */
       if(window.AndroidBridge.save(json)) return true;
@@ -859,6 +859,92 @@ function saveState(){
     toast('保存失败：' + (e && e.message ? e.message : '未知错误'));
     return false;
   }
+}
+
+/** 原生照片接口是否可用；老版本 APK 没有这两个方法时退回整份 dataURL 方案 */
+function photoBridge(){
+  return !!(window.AndroidBridge
+    && typeof window.AndroidBridge.savePhoto === 'function'
+    && typeof window.AndroidBridge.readPhoto === 'function');
+}
+
+/**
+ * 生成给原生层落库的副本。
+ * 已落盘的照片只保留文件名与尺寸，避免每次保存都把几 MB base64 重新搬运、重新写文件。
+ * @returns {Object} 与 state 同形、可直接序列化的对象
+ */
+function stateForStore(){
+  var out = {};
+  for(var k in state){ out[k] = state[k]; }
+  out.exams = (state.exams || []).map(function(e){
+    var o = {};
+    for(var f in e){ o[f] = e[f]; }
+    o.images = (e.images || []).map(function(im){
+      if(im && im.name){
+        return { name: im.name, thumbName: im.thumbName || '', w: im.w || 0, h: im.h || 0 };
+      }
+      /* 未落盘（浏览器环境 / 老 APK / 写入失败）：仍按 dataURL 交给原生 */
+      return {
+        data: (im && im.data) || '',
+        thumb: (im && im.thumb) || '',
+        w: (im && im.w) || 0,
+        h: (im && im.h) || 0
+      };
+    });
+    return o;
+  });
+  return out;
+}
+
+/**
+ * 新照片立即落盘：成功后记下文件名，并释放内存里的原图 base64。
+ * 浏览器环境或老 APK 无接口时原样返回。
+ * @param {Object} im 照片对象 {data, thumb, w, h}
+ * @returns {Object} 同一个照片对象（可能已补 name / thumbName）
+ */
+function persistImage(im){
+  if(!im || im.name || !im.data || !photoBridge()) return im;
+  try{
+    var raw = window.AndroidBridge.savePhoto(im.data, im.thumb || '');
+    var res = raw ? JSON.parse(raw) : null;
+    if(res && res.data){
+      im.name = res.data;
+      im.thumbName = res.thumb || '';
+      im.size = Math.round((im.data.length - 22) * 0.75);
+      if(im.thumb) im.data = '';   /* 有缩略图即可显示，原图不必常驻内存 */
+    }
+  }catch(e){ /* 落盘失败时保留 data，保存时会按旧格式再写一次 */ }
+  return im;
+}
+
+/**
+ * 取原图 dataURL：内存有就用，否则按文件名向原生层读取。
+ * @param {Object} im 照片对象
+ * @returns {string} dataURL，读取失败退回缩略图
+ */
+function imageFullData(im){
+  if(!im) return '';
+  if(im.data) return im.data;
+  if(im.name && window.AndroidBridge && typeof window.AndroidBridge.readPhoto === 'function'){
+    try{
+      var d = window.AndroidBridge.readPhoto(im.name);
+      if(d){ im.data = d; return d; }
+    }catch(e){ /* 读取失败时退回缩略图 */ }
+  }
+  return im.thumb || '';
+}
+
+/** 取缩略图 dataURL：缺失时按 thumbName 读回，仍失败返回空串 */
+function imageThumbData(im){
+  if(!im) return '';
+  if(im.thumb) return im.thumb;
+  if(im.thumbName && window.AndroidBridge && typeof window.AndroidBridge.readPhoto === 'function'){
+    try{
+      var t = window.AndroidBridge.readPhoto(im.thumbName);
+      if(t){ im.thumb = t; return t; }
+    }catch(e){ /* 忽略，交给调用方兜底 */ }
+  }
+  return '';
 }
 
 /* ==================================================================
@@ -3236,7 +3322,7 @@ function handleShotFiles(files){
       toast('图片读取失败，可先截图或转成 JPG 再上传');
       return;
     }
-    ok.forEach(function(im){ tempImages.push(im); });
+    ok.forEach(function(im){ tempImages.push(persistImage(im)); });
     renderShotList();
     toast('已添加 ' + ok.length + ' 张');
   });
@@ -3257,7 +3343,7 @@ function openLightbox(images, idx){
 function showLightbox(){
   var im = lbList[lbIdx];
   if(!im) return;
-  $('#lbImg').src = im.data;
+  $('#lbImg').src = imageFullData(im);
   $('#lbCount').textContent = (lbIdx + 1) + ' / ' + lbList.length;
   $('#lbPrev').disabled = (lbIdx === 0);
   $('#lbNext').disabled = (lbIdx === lbList.length - 1);
@@ -3684,7 +3770,8 @@ function examForBackup(e, withPhotos){
   };
   if(withPhotos){
     o.images = (e.images || []).map(function(im){
-      return { data: im.data, thumb: im.thumb, w: im.w, h: im.h };
+      /* 原图平时只在文件里，导出完整备份时再按需读回 */
+      return { data: imageFullData(im), thumb: imageThumbData(im), w: im.w, h: im.h };
     });
   }else{
     o.imageCount = (e.images || []).length;
@@ -3698,7 +3785,8 @@ function photoStats(){
   state.exams.forEach(function(e){
     (e.images || []).forEach(function(im){
       count++;
-      if(im.data) bytes += Math.round((im.data.length - 22) * 0.75);
+      if(im && im.size) bytes += im.size;
+      else if(im && im.data) bytes += Math.round((im.data.length - 22) * 0.75);
     });
   });
   return { count: count, bytes: bytes };
@@ -3883,6 +3971,11 @@ function doImport(){
   /* 兼容旧备份：没有新字段时置空，不报错 */
   state.dadTasks   = (d.dadTasks && typeof d.dadTasks === 'object') ? d.dadTasks : {};
   state.birthGuide = (d.birthGuide && typeof d.birthGuide === 'object') ? d.birthGuide : {};
+
+  /* 备份里的照片是 dataURL：导入时立即落盘，避免之后每次保存都重复搬运 */
+  state.exams.forEach(function(e){
+    (e.images || []).forEach(function(im){ persistImage(im); });
+  });
 
   saveState();
   render();

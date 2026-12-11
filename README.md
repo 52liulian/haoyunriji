@@ -125,7 +125,7 @@
     "id": "", "date": "YYYY-MM-DD", "type": "us1",
     "hospital": "", "result": "",
     "items":  [{ "n": "指标名", "v": "结果", "u": "单位" }],
-    "images": [{ "data": "data:image/jpeg;base64,...", "thumb": "data:image/jpeg;base64,...", "w": 0, "h": 0 }],
+    "images": [{ "name": "p...-d.jpg", "thumbName": "p...-t.jpg", "thumb": "data:image/jpeg;base64,...", "size": 0, "w": 0, "h": 0 }],
     "note": "", "created": 0
   }],
   "dadTasks":   { "任务 id": true },
@@ -162,6 +162,8 @@
 
 导入时会做字段归一化，兼容早期版本（`version: 1`、含照片）的备份；备份里没有照片而本机同 `id` 记录有照片时，保留本机照片。
 
+> 内存里的照片对象只放文件名与缩略图，原图不常驻：新增照片经 `savePhoto()` 单张落盘，全屏查看与完整备份才经 `readPhoto()` 读回原图。
+
 ## 本地运行
 
 直接用浏览器打开 `index.html` 即可，无需安装依赖或启动服务。
@@ -180,7 +182,7 @@ python -m http.server 8000
 APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 7` / `versionName 1.4.1`
+- 当前版本：`versionCode 8` / `versionName 1.4.2`
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
 - 应用无网络权限；照片从相册添加需在 Android 13+ 授予 `READ_MEDIA_IMAGES`（低版本为 `READ_EXTERNAL_STORAGE`），启动时动态申请；小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许。文件保存/选择通过 SAF 完成
 
@@ -200,7 +202,8 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 `MainActivity` 在 WebView 中暴露 `AndroidBridge`，并对页面提供以下支持：
 
 - `AndroidBridge.saveFile(filename, base64, mime)`：弹出系统「另存为」，写入导出文件（JSON / CSV）
-- `AndroidBridge.load()` / `save(json)`：页面传整份 state JSON，原生层拆入 SQLite 各表并在读取时还原；照片在原生层与私有目录文件互转，页面侧无感知
+- `AndroidBridge.load()` / `save(json)`：页面传整份 state JSON，原生层拆入 SQLite 各表并在读取时还原
+- `AndroidBridge.savePhoto(dataUrl, thumbUrl)` / `readPhoto(name)`：照片旁路。新增照片时单张落盘并返回文件名；读取只回传缩略图，原图在全屏查看、完整备份时按需读取，保存时不再反复搬运几 MB base64
 - 表结构随页面字段演进：`profile` 的 `province` / `city` 在 v1.4.0 加入，老库由 `PRAGMA table_info` 检查后 `ALTER TABLE` 就地补列，旧数据不受影响；`dadTasks` / `birthGuide` 这类零散状态存进 `misc(k, v)` 键值表，值为 JSON 片段，读取失败按空对象兜底
 - **页面新增字段必须同步改 Java 层**：`save(json)` 只写它认识的列，未识别的字段会被静默丢弃（浏览器里测试正常、装成 APK 就丢数据）
 - `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）。相册多选改手动解析 `getData` / `getClipData` 两条路径并主动授予 Uri 读权限，兼容小米 HyperOS 等国产 ROM；拍照场景保留系统相机 intent 不受影响
@@ -221,6 +224,7 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 | v1.3.1 | 2026-11-29 | 修复小米 HyperOS 相册多选添加照片无效；新增相册读取权限动态申请 |
 | v1.4.0 | 2026-12-11 | 新增爸爸行动清单、出生办理指南（覆盖 34 个省级行政区）；档案支持地区省市；日期与省市改用自制选择器；备份改为轻量 / 含原图二选一；二次确认统一为应用内弹层 |
 | v1.4.1 | 2026-12-11 | 时间线加类型筛选、关键词搜索与按月分组；记录支持长按编辑 / 按同日新建 / 删除；概览新增孕周卡片（Canvas 生图另存 PNG）。只改页面，未动数据结构与原生层 |
+| v1.4.2 | 2026-12-11 | 照片改为旁路存取：新增照片即时落盘、保存只带文件名，记录操作不再重写全部照片；启动只加载缩略图，全屏查看与完整备份按需读取原图。页面与原生层同步改动，旧数据自动兼容 |
 
 ## 兼容性
 

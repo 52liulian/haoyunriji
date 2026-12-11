@@ -51,6 +51,8 @@ import org.json.JSONObject;
  *    首次升级自动迁移旧 localStorage 数据；JSON 导入导出保持不变；
  * 6. v1.4.0：profile 增加 province / city 两列（老库用 ALTER TABLE 就地补列），
  *    新增 misc 键值表存放爸爸行动清单勾选、出生办理指南选择等零散状态。
+ * 7. 照片旁路：load() 对已落盘照片只回传文件名 + 缩略图，原图由页面按需 readPhoto()；
+ *    新增 savePhoto() 让页面在添加照片时单张落盘。save(json) 不再反复搬运照片 base64。
  */
 public class MainActivity extends Activity {
 
@@ -234,14 +236,6 @@ public class MainActivity extends Activity {
             return dir;
         }
 
-        /** 文件名安全化，避免备份里的异常 id 破坏文件名 */
-        private String safeName(String s) {
-            if (s == null) {
-                return "x";
-            }
-            return s.replaceAll("[^A-Za-z0-9_.-]", "_");
-        }
-
         /** dataURL 解码为字节 */
         private byte[] decodeDataUrl(String s) {
             if (s == null) {
@@ -309,6 +303,50 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** 照片文件体积（字节）；文件不存在返回 0，供页面统计占用 */
+        private long fileSize(String filename) {
+            if (filename == null || filename.isEmpty()) {
+                return 0L;
+            }
+            File f = new File(getPhotosDir(), filename);
+            return f.exists() ? f.length() : 0L;
+        }
+
+        /** 只接受纯文件名，拒绝路径分隔符与 ..，避免读写越出照片目录 */
+        private boolean isPlainName(String name) {
+            return name != null && !name.isEmpty()
+                    && name.indexOf('/') < 0 && name.indexOf('\\') < 0
+                    && !name.contains("..");
+        }
+
+        /** 生成不会与既有文件冲突的照片基名 */
+        private String genPhotoBase() {
+            return "p" + System.currentTimeMillis() + "_"
+                    + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        }
+
+        /**
+         * 照片列落盘名：已有文件名则直接沿用（不重写），
+         * 否则把 dataURL 写成新文件；两者都不是返回空串。
+         *
+         * @param existing 已落盘的文件名，可为空
+         * @param value    dataURL 或文件名，可为空
+         * @param suffix   新文件名后缀（原图 _d.jpg / 缩略图 _t.jpg）
+         * @return 数据库应存的文件名，写失败返回空串
+         */
+        private String resolvePhotoName(String existing, String value, String suffix) {
+            if (isPlainName(existing)) {
+                return existing;
+            }
+            if (value == null || value.isEmpty()) {
+                return "";
+            }
+            if (!value.startsWith("data:")) {
+                return isPlainName(value) ? value : "";
+            }
+            return storePhoto(value, genPhotoBase() + suffix);
+        }
+
         /** 删除不再被数据库引用的照片文件 */
         private void cleanupPhotos(java.util.Set<String> keep) {
             File[] files = getPhotosDir().listFiles();
@@ -319,6 +357,42 @@ public class MainActivity extends Activity {
                 if (f.isFile() && !keep.contains(f.getName())) {
                     f.delete();
                 }
+            }
+        }
+
+        /**
+         * 页面按文件名读取原图（全屏查看、完整备份）。
+         *
+         * @param name 照片文件名，仅接受纯文件名
+         * @return dataURL；文件不存在或参数非法返回空串
+         */
+        @JavascriptInterface
+        public String readPhoto(String name) {
+            if (!isPlainName(name)) {
+                return "";
+            }
+            return fileToDataUrl(name);
+        }
+
+        /**
+         * 新增照片落盘：页面把压缩后的 dataURL 传一次，写文件后返回文件名。
+         * 返回 {"data":"原图文件名","thumb":"缩略图文件名"}；失败返回空串。
+         */
+        @JavascriptInterface
+        public String savePhoto(String dataUrl, String thumbUrl) {
+            try {
+                String base = genPhotoBase();
+                String dataName = storePhoto(dataUrl, base + "_d.jpg");
+                if (dataName.isEmpty()) {
+                    return "";
+                }
+                String thumbName = storePhoto(thumbUrl, base + "_t.jpg");
+                JSONObject o = new JSONObject();
+                o.put("data", dataName);
+                o.put("thumb", thumbName);
+                return o.toString();
+            } catch (Exception e) {
+                return "";
             }
         }
 
@@ -460,11 +534,18 @@ public class MainActivity extends Activity {
                             JSONObject im = new JSONObject();
                             String dataVal = cm.getString(0);
                             String thumbVal = cm.getString(1);
-                            /* 新版存文件名，旧版直接存 dataURL，统一转回 dataURL 给页面 */
-                            im.put("data", (dataVal != null && dataVal.startsWith("data:"))
-                                    ? dataVal : fileToDataUrl(dataVal));
-                            im.put("thumb", (thumbVal != null && thumbVal.startsWith("data:"))
-                                    ? thumbVal : fileToDataUrl(thumbVal));
+                            if (dataVal != null && !dataVal.isEmpty() && !dataVal.startsWith("data:")) {
+                                /* 新版存文件名：只回传文件名 + 缩略图，原图由页面按需 readPhoto() */
+                                im.put("name", dataVal);
+                                im.put("thumbName", thumbVal == null ? "" : thumbVal);
+                                im.put("thumb", fileToDataUrl(thumbVal));
+                                im.put("size", fileSize(dataVal));
+                            } else {
+                                /* 旧库直接存 dataURL：原样回传，下次保存时由 writeAll 落成文件 */
+                                im.put("data", dataVal == null ? "" : dataVal);
+                                im.put("thumb", (thumbVal != null && thumbVal.startsWith("data:"))
+                                        ? thumbVal : fileToDataUrl(thumbVal));
+                            }
                             im.put("w", cm.getInt(2));
                             im.put("h", cm.getInt(3));
                             images.put(im);
@@ -605,20 +686,22 @@ public class MainActivity extends Activity {
                         if (images != null) {
                             for (int j = 0; j < images.length(); j++) {
                                 JSONObject im = images.getJSONObject(j);
-                                String base = safeName(examId) + "_" + j;
-                                String dataFile = storePhoto(im.optString("data", ""), base + "_d.jpg");
-                                String thumbFile = storePhoto(im.optString("thumb", ""), base + "_t.jpg");
-                                if (!dataFile.isEmpty()) {
-                                    keepFiles.add(dataFile);
+                                /* 已落盘的照片只带文件名，不再重复解码写盘；旧格式 / 新加图才写 */
+                                String dataName = resolvePhotoName(
+                                        im.optString("name", ""), im.optString("data", ""), "_d.jpg");
+                                String thumbName = resolvePhotoName(
+                                        im.optString("thumbName", ""), im.optString("thumb", ""), "_t.jpg");
+                                if (!dataName.isEmpty()) {
+                                    keepFiles.add(dataName);
                                 }
-                                if (!thumbFile.isEmpty()) {
-                                    keepFiles.add(thumbFile);
+                                if (!thumbName.isEmpty()) {
+                                    keepFiles.add(thumbName);
                                 }
                                 ContentValues mcv = new ContentValues();
                                 mcv.put("exam_id", examId);
                                 mcv.put("seq", j);
-                                mcv.put("data", dataFile);
-                                mcv.put("thumb", thumbFile);
+                                mcv.put("data", dataName);
+                                mcv.put("thumb", thumbName);
                                 mcv.put("w", im.optInt("w", 0));
                                 mcv.put("h", im.optInt("h", 0));
                                 db.insertWithOnConflict("exam_images", null, mcv,
