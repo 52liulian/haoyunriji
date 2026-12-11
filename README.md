@@ -59,25 +59,59 @@
 
 血值、体重、产检记录合并后按日期倒序展示，并标注对应孕周。
 
+### 待产
+
+从概览页的「爸爸行动清单」卡片进入，页内两个分栏：
+
+**爸爸行动清单**——从待产到出生，陪产爸爸该做的事，20 项分 5 个阶段：
+
+- 待产准备 / 临产出发 / 住院陪护 / 出生当天 / 出院回家
+- 逐项勾选，顶部显示 `已完成 / 20 · 百分比` 进度条；可一键重置（自定义弹层二次确认）
+- 内容为通用陪产事项，涉及地区差异的条目会指向「出生办理指南」
+
+**出生办理指南**——按档案里的地区动态切换，覆盖 34 个省级行政区：
+
+- 顶部地区卡片显示当前地区与收录状态：已收录明细 / 省级通用 / 不适用内地流程 / 通用
+- 已收录明细：河南、北京、上海、广东、浙江（办理入口、材料、时限、金额等本地要点）
+- 其余省份给出省级政务平台入口 + 全国通行流程（出生医学证明、户口登记、医保参保、社保卡）
+- 港澳台标注不适用内地「出生一件事」联办流程
+- 底部固定提示：内容仅作个人备忘，以当地卫健 / 公安 / 医保最新公告为准
+
 ### 设置
 
-- 编辑孕期档案（昵称、末次月经、预产期、身高、孕前体重）
+- 编辑孕期档案（昵称、末次月经、预产期、身高、孕前体重、所在地区）
+- 日期字段统一走自制日历选择器（年 / 月 / 日网格 + 跨年快跳），地区字段为省市二级联动选择；都不使用系统原生 `date` / `select`
 - 数据统计：血值 / 体重 / 产检条数、报告照片数量与占用空间
-- 导出 JSON 备份、导入备份、导出 CSV 表格、清空数据
+- 导出备份（轻量 / 换机搬家含原图，点一次二选一）、导入备份、导出 CSV 表格、清空数据
+
+## 界面约定
+
+新增功能一律沿用这套约定，避免风格漂移：
+
+- **不使用系统原生 `date` / `select` / `confirm` / `alert`**。日期走自制日历弹层，省市走二级联动弹层，所有二次确认走 `confirmSheet()`，底部弹出式 `openSheet()` 统一承载表单与详情
+- 按钮层级：主操作 `.btn-primary`（品牌粉底）、次要 `.btn-ghost`（白底描边）、危险操作 `.btn-danger`（浅红底红字）、小号用 `.btn-mini` 药丸
+- 弹层内的多选一用 `.opt-card` 卡片列表（描边圆角 + 圆点 + 标题 / 说明 / 灰字），单选项目前不加系统 radio
+- 数字与日期统一等宽显示（`font-variant-numeric: tabular-nums`），孕周写作 `x 周 + y 天`
 
 ## 数据与隐私
 
 - 所有数据只留在本机，没有账号、不联网，不会上传到任何服务器。
-- Android 应用中，结构化数据存 SQLite 数据库（`databases/haoyun.db`），按档案、血值、体重、产检、检查项、照片分表；照片本身以 JPEG 文件存于私有目录 `files/photos/`，数据库只保留文件名关联。
+- Android 应用中，结构化数据存 SQLite 数据库（`databases/haoyun.db`），按档案、血值、体重、产检、检查项、照片分表，另有一张 `misc` 键值表存爸爸清单勾选与出生指南选择；照片本身以 JPEG 文件存于私有目录 `files/photos/`，数据库只保留文件名关联。
 - 浏览器直接打开时使用 `localStorage`（键名 `haoyun_journal_v1`，约 5 MB 配额），适合预览和临时使用；该环境下照片过多仍会触发存储不足提示。
-- 换设备、清理浏览器数据或卸载应用前，请先在「设置」中导出 JSON 备份。备份含完整照片数据，导入后自动写回数据库和照片文件。
+- 换设备、清理浏览器数据或卸载应用前，请先在「设置」中导出 JSON 备份。
+- **点「导出备份」会先弹窗二选一**：
+  - **轻量备份**——只含文字与指标，不含报告照片。照片是 base64，几十张就会让备份到几百 MB，WebView 里序列化时容易内存溢出卡死；因此导出时剥掉照片、只保留该条记录的照片张数（`imageCount`），文件通常在几十 KB 量级。
+  - **换机搬家 · 含原图**——带完整 `images`（原图 + 缩略图），顶层标记 `"photos": "included"`，文件名追加 `-含照片`。选项卡上直接显示照片张数与估算体积；导出瞬间会有几秒到十几秒卡顿，属正常现象。
+- 导入时若备份不含照片，会按记录 `id` 保留本机已有的照片（同一台手机恢复不会掉图）；导入完整备份则直接写入备份里的照片。换到新设备请用完整备份，否则照片不会跟着走。
 - 报告照片压缩参数：长边 1400 px、JPEG 质量 0.78，另存 220 px 缩略图。
 
 ### 数据结构
 
+内存中的 `state`（也是原生层落库的输入）：
+
 ```json
 {
-  "profile": { "name": "", "lmp": "", "edd": "", "height": "", "preWeight": "" },
+  "profile": { "name": "", "lmp": "", "edd": "", "height": "", "preWeight": "", "province": "", "city": "" },
   "labs":    [{ "id": "", "date": "YYYY-MM-DD", "hcg": "", "prog": "", "note": "", "created": 0 }],
   "weights": [{ "id": "", "date": "YYYY-MM-DD", "kg": "", "note": "", "created": 0 }],
   "exams":   [{
@@ -86,11 +120,40 @@
     "items":  [{ "n": "指标名", "v": "结果", "u": "单位" }],
     "images": [{ "data": "data:image/jpeg;base64,...", "thumb": "data:image/jpeg;base64,...", "w": 0, "h": 0 }],
     "note": "", "created": 0
-  }]
+  }],
+  "dadTasks":   { "任务 id": true },
+  "birthGuide": { "province": "", "city": "" }
 }
 ```
 
-JSON 备份文件带 `app: "haoyun-journal"` 标识，导入时会做字段归一化，兼容早期版本数据。
+导出有两种形态：
+
+- **普通备份**（默认）——`version` 为 `2`、顶层 `"photos": "excluded"`，`exams[].images` 被剥离、改为 `imageCount`：
+
+```json
+{
+  "app": "haoyun-journal",
+  "version": 2,
+  "photos": "excluded",
+  "exams": [{ "id": "", "date": "", "type": "", "hospital": "", "result": "",
+              "items": [], "note": "", "created": 0, "imageCount": 3 }]
+}
+```
+
+- **完整备份**——同样 `version: 2`，但 `"photos": "included"`，`exams[].images` 保留 `{ data, thumb, w, h }` 原样：
+
+```json
+{
+  "app": "haoyun-journal",
+  "version": 2,
+  "photos": "included",
+  "exams": [{ "id": "", "date": "", "type": "", "hospital": "", "result": "",
+              "items": [], "note": "", "created": 0,
+              "images": [{ "data": "data:image/jpeg;base64,...", "thumb": "data:image/jpeg;base64,...", "w": 0, "h": 0 }] }]
+}
+```
+
+导入时会做字段归一化，兼容早期版本（`version: 1`、含照片）的备份；备份里没有照片而本机同 `id` 记录有照片时，保留本机照片。
 
 ## 本地运行
 
@@ -110,7 +173,7 @@ python -m http.server 8000
 APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 5` / `versionName 1.3.1`
+- 当前版本：`versionCode 6` / `versionName 1.4.0`
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
 - 应用无网络权限；照片从相册添加需在 Android 13+ 授予 `READ_MEDIA_IMAGES`（低版本为 `READ_EXTERNAL_STORAGE`），启动时动态申请；小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许。文件保存/选择通过 SAF 完成
 
@@ -131,6 +194,8 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 
 - `AndroidBridge.saveFile(filename, base64, mime)`：弹出系统「另存为」，写入导出文件（JSON / CSV）
 - `AndroidBridge.load()` / `save(json)`：页面传整份 state JSON，原生层拆入 SQLite 各表并在读取时还原；照片在原生层与私有目录文件互转，页面侧无感知
+- 表结构随页面字段演进：`profile` 的 `province` / `city` 在 v1.4.0 加入，老库由 `PRAGMA table_info` 检查后 `ALTER TABLE` 就地补列，旧数据不受影响；`dadTasks` / `birthGuide` 这类零散状态存进 `misc(k, v)` 键值表，值为 JSON 片段，读取失败按空对象兜底
+- **页面新增字段必须同步改 Java 层**：`save(json)` 只写它认识的列，未识别的字段会被静默丢弃（浏览器里测试正常、装成 APK 就丢数据）
 - `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）。相册多选改手动解析 `getData` / `getClipData` 两条路径并主动授予 Uri 读权限，兼容小米 HyperOS 等国产 ROM；拍照场景保留系统相机 intent 不受影响
 - 启动时动态申请相册读取权限（Android 13+ 为 `READ_MEDIA_IMAGES`，低版本为 `READ_EXTERNAL_STORAGE`），拒绝时给出提示
 - `onJsAlert` / `onJsConfirm`：页面 `alert()`、`confirm()` 弹窗正常显示
@@ -147,6 +212,7 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 | v1.2.0 | 2026-11-23 | 新增产检报告照片：拍摄 / 相册、压缩存储、缩略图、全屏查看                           |
 | v1.3.0 | 2026-11-29 | 修复拍照后照片丢失；存储改用 SQLite 多表，照片存私有目录文件，JSON 导入导出保持不变 |
 | v1.3.1 | 2026-11-29 | 修复小米 HyperOS 相册多选添加照片无效；新增相册读取权限动态申请 |
+| v1.4.0 | 2026-12-11 | 新增爸爸行动清单、出生办理指南（覆盖 34 个省级行政区）；档案支持地区省市；日期与省市改用自制选择器；备份改为轻量 / 含原图二选一；二次确认统一为应用内弹层 |
 
 ## 兼容性
 

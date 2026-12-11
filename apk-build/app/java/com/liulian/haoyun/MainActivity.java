@@ -48,7 +48,9 @@ import org.json.JSONObject;
  *    导入前「覆盖确认」等 confirm() 弹窗才能正常出现；
  * 4. 清单声明旧版读写存储权限（API 32 及以下生效，SAF 本身免权限）；
  * 5. 数据层改用 SQLite：kv 表存整份 JSON，突破 localStorage 容量上限，
- *    首次升级自动迁移旧 localStorage 数据；JSON 导入导出保持不变。
+ *    首次升级自动迁移旧 localStorage 数据；JSON 导入导出保持不变；
+ * 6. v1.4.0：profile 增加 province / city 两列（老库用 ALTER TABLE 就地补列），
+ *    新增 misc 键值表存放爸爸行动清单勾选、出生办理指南选择等零散状态。
  */
 public class MainActivity extends Activity {
 
@@ -160,13 +162,14 @@ public class MainActivity extends Activity {
         /** SQLite 数据库名：按实体拆表存储 */
         private static final String DB_NAME = "haoyun.db";
 
-        /** 建表：档案单行 + 三类记录 + 产检子项/照片表；kv 保留用于旧版兼容 */
+        /** 建表：档案单行 + 三类记录 + 产检子项/照片表 + 杂项；kv 保留用于旧版兼容 */
         private SQLiteDatabase openDb() {
             SQLiteDatabase db = openOrCreateDatabase(DB_NAME, MODE_PRIVATE, null);
             db.execSQL("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
             db.execSQL("CREATE TABLE IF NOT EXISTS profile ("
                     + "id INTEGER PRIMARY KEY CHECK(id=1), "
-                    + "name TEXT, lmp TEXT, edd TEXT, height TEXT, preWeight TEXT)");
+                    + "name TEXT, lmp TEXT, edd TEXT, height TEXT, preWeight TEXT, "
+                    + "province TEXT, city TEXT)");
             db.execSQL("CREATE TABLE IF NOT EXISTS labs ("
                     + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, hcg TEXT, prog TEXT, "
                     + "note TEXT, created INTEGER)");
@@ -182,7 +185,42 @@ public class MainActivity extends Activity {
             db.execSQL("CREATE TABLE IF NOT EXISTS exam_images ("
                     + "exam_id TEXT, seq INTEGER, data TEXT, thumb TEXT, w INTEGER, h INTEGER, "
                     + "PRIMARY KEY(exam_id, seq))");
+            /* 杂项键值：爸爸行动清单勾选、出生办理指南选择等零散状态，值为 JSON 片段 */
+            db.execSQL("CREATE TABLE IF NOT EXISTS misc (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+
+            /* v1.4.0 起 profile 多了省市两列：老库 CREATE IF NOT EXISTS 不会补列，需显式补 */
+            ensureColumn(db, "profile", "province", "TEXT");
+            ensureColumn(db, "profile", "city", "TEXT");
             return db;
+        }
+
+        /** 表里没有该列时补上（SQLite 无 ADD COLUMN IF NOT EXISTS，先查 PRAGMA） */
+        private void ensureColumn(SQLiteDatabase db, String table, String column, String type) {
+            Cursor c = null;
+            boolean exists = false;
+            try {
+                c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+                if (c != null) {
+                    int nameIdx = c.getColumnIndex("name");
+                    while (c.moveToNext()) {
+                        if (column.equalsIgnoreCase(c.getString(nameIdx))) {
+                            exists = true;
+                            break;
+                        }
+                    }
+                }
+            } finally {
+                if (c != null) {
+                    c.close();
+                }
+            }
+            if (!exists) {
+                try {
+                    db.execSQL("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+                } catch (Exception ignored) {
+                    /* 并发或权限异常时忽略：下一轮读写会按空值处理，不阻断主流程 */
+                }
+            }
         }
 
         /** 照片文件目录（应用私有空间，卸载时由系统清除） */
@@ -335,14 +373,18 @@ public class MainActivity extends Activity {
             JSONObject root = new JSONObject();
 
             JSONObject profile = new JSONObject();
-            Cursor c = db.rawQuery("SELECT name,lmp,edd,height,preWeight FROM profile WHERE id=1", null);
+            Cursor c = db.rawQuery(
+                    "SELECT name,lmp,edd,height,preWeight,province,city FROM profile WHERE id=1", null);
             if (c != null) {
                 if (c.moveToFirst()) {
-                    profile.put("name", c.getString(0));
-                    profile.put("lmp", c.getString(1));
-                    profile.put("edd", c.getString(2));
-                    profile.put("height", c.getString(3));
-                    profile.put("preWeight", c.getString(4));
+                    /* 老库补列后新字段为 NULL，统一按空串回给页面，避免 JSONObject 存 null */
+                    profile.put("name", str(c, 0));
+                    profile.put("lmp", str(c, 1));
+                    profile.put("edd", str(c, 2));
+                    profile.put("height", str(c, 3));
+                    profile.put("preWeight", str(c, 4));
+                    profile.put("province", str(c, 5));
+                    profile.put("city", str(c, 6));
                 }
                 c.close();
             }
@@ -435,7 +477,37 @@ public class MainActivity extends Activity {
                 c.close();
             }
             root.put("exams", exams);
+
+            /* v1.4.0 新增状态：爸爸清单勾选、出生指南选择，整体以 JSON 片段存在 misc 表 */
+            root.put("dadTasks", readMisc(db, "dadTasks"));
+            root.put("birthGuide", readMisc(db, "birthGuide"));
             return root;
+        }
+
+        /** 读取可空文本列：NULL 一律转空串，避免写进 JSON 时变成 null */
+        private String str(Cursor c, int index) {
+            String v = c.getString(index);
+            return v == null ? "" : v;
+        }
+
+        /** 从 misc 读一个 JSON 对象；不存在或解析失败返回空对象 */        private JSONObject readMisc(SQLiteDatabase db, String key) {
+            Cursor c = null;
+            try {
+                c = db.rawQuery("SELECT v FROM misc WHERE k=?", new String[]{key});
+                if (c != null && c.moveToFirst()) {
+                    String v = c.getString(0);
+                    if (v != null && !v.isEmpty()) {
+                        return new JSONObject(v);
+                    }
+                }
+            } catch (Exception ignored) {
+                /* 脏数据当作空对象，避免整份读取失败 */
+            } finally {
+                if (c != null) {
+                    c.close();
+                }
+            }
+            return new JSONObject();
         }
 
         /** 事务内清空各表再逐条写入，保持数组原有顺序 */
@@ -450,6 +522,7 @@ public class MainActivity extends Activity {
                 db.execSQL("DELETE FROM exams");
                 db.execSQL("DELETE FROM exam_items");
                 db.execSQL("DELETE FROM exam_images");
+                db.execSQL("DELETE FROM misc");
 
                 JSONObject p = root.optJSONObject("profile");
                 ContentValues pv = new ContentValues();
@@ -459,7 +532,12 @@ public class MainActivity extends Activity {
                 pv.put("edd", p == null ? "" : p.optString("edd", ""));
                 pv.put("height", p == null ? "" : p.optString("height", ""));
                 pv.put("preWeight", p == null ? "" : p.optString("preWeight", ""));
+                pv.put("province", p == null ? "" : p.optString("province", ""));
+                pv.put("city", p == null ? "" : p.optString("city", ""));
                 db.insertWithOnConflict("profile", null, pv, SQLiteDatabase.CONFLICT_REPLACE);
+
+                writeMisc(db, "dadTasks", root.optJSONObject("dadTasks"));
+                writeMisc(db, "birthGuide", root.optJSONObject("birthGuide"));
 
                 JSONArray labs = root.optJSONArray("labs");
                 if (labs != null) {
@@ -555,6 +633,14 @@ public class MainActivity extends Activity {
             }
             /* 事务提交后再清理无引用文件，避免中途失败把照片删掉 */
             cleanupPhotos(keepFiles);
+        }
+
+        /** 写一个 JSON 对象到 misc；空对象也照写，保证清空能被记住 */
+        private void writeMisc(SQLiteDatabase db, String key, JSONObject value) {
+            ContentValues cv = new ContentValues();
+            cv.put("k", key);
+            cv.put("v", value == null ? "{}" : value.toString());
+            db.insertWithOnConflict("misc", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
         }
 
         /** 是否已有存储记录：profile 行存在即算，避免删空后旧数据复活 */

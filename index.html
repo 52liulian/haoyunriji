@@ -106,6 +106,52 @@ main{padding:0 16px}
 .btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .btn-danger{background:var(--danger-soft);color:var(--danger)}
 .btn-block{width:100%}
+/* 次要操作按钮：描边胶囊（风格统一基准） */
+.btn-mini{padding:6px 12px;font-size:12.5px;border-radius:999px;font-weight:500;line-height:1.3}
+/* 二级选择器（日期/地区）：风格与主弹层一致，层级更高 */
+.pick-mask{z-index:70}
+.pick-sheet{z-index:80}
+.pick-field{cursor:pointer;background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23a89ea6' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
+.pick-field:focus{border-color:#f0b3c0;background-color:#fff}
+/* 日期选择器：日历式（月份网格 + 年月切换），风格同 Semi DatePicker */
+.dp-wrap{max-width:400px;margin:0 auto}
+.dp-head{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:6px;padding:2px 0 8px}
+.dp-head.m3{grid-template-columns:auto 1fr auto}
+.dp-nav{width:34px;height:34px;flex:none;border:1px solid var(--line);background:#fdfbfb;border-radius:11px;color:var(--ink2);font-size:15px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s,color .12s}
+.dp-nav:hover{background:#f8f2f3;color:var(--brand-dark)}
+.dp-nav:active{transform:scale(.94)}
+/* 跨年快跳：比翻月按钮更小，靠尺寸而非虚线区分层级 */
+.dp-nav.jump{width:30px;height:30px;border-color:var(--line);border-radius:9px;font-size:13px;color:var(--ink3);background:#fff}
+.dp-nav.jump:hover{border-color:#f0b3c0;background:var(--brand-soft);color:var(--brand-dark)}
+.dp-title{justify-self:center;border:0;background:none;font-size:15.5px;font-weight:600;color:var(--ink);letter-spacing:.2px;padding:6px 12px;border-radius:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.dp-title:hover{background:var(--brand-soft);color:var(--brand-dark)}
+.dp-title i{font-style:normal;font-size:9px;color:var(--ink3);transform:scaleY(.9)}
+.dp-week{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding-bottom:2px}
+.dp-week span{text-align:center;font-size:11.5px;color:var(--ink3);padding:2px 0}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px}
+.dp-day{position:relative;justify-self:center;width:38px;height:38px;border:0;background:transparent;border-radius:12px;font-size:14px;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .12s,color .12s;font-variant-numeric:tabular-nums}
+.dp-day:hover{background:#f8f2f3}
+.dp-day:active{transform:scale(.95)}
+.dp-day.blank{pointer-events:none;visibility:hidden}
+.dp-day.today::after{content:'';position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--brand)}
+.dp-day.on{background:var(--brand-soft);color:var(--brand-dark);font-weight:700;box-shadow:inset 0 0 0 1px #f0b3c0}
+.dp-day.on::after{background:var(--brand-dark)}
+.dp-months{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:2px 0 4px}
+.dp-month{border:1px solid var(--line);background:#fdfbfb;border-radius:12px;padding:13px 2px;font-size:13.5px;color:var(--ink2);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.dp-month:hover{border-color:#f0b3c0;color:var(--brand-dark)}
+.dp-month:active{transform:scale(.96)}
+.dp-month.on{background:var(--brand-soft);border-color:#f0b3c0;color:var(--brand-dark);font-weight:700}
+.dp-preview{text-align:center;font-size:12.5px;color:var(--ink3);padding:12px 0 2px}
+.dp-preview b{color:var(--brand-dark);font-weight:600;font-size:13.5px;letter-spacing:.3px}
+.dp-foot{display:flex;gap:10px;max-width:400px;margin:0 auto}
+.dp-foot .btn{flex:1}
+.dp-foot .btn-ghost{flex:0 0 96px}
+.pick-sec{font-size:12.5px;color:var(--ink3);margin:14px 0 8px}
+.pick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pick-chip{border:1px solid var(--line);background:#fdfbfb;border-radius:12px;padding:10px 2px;text-align:center;font-size:13.5px;color:var(--ink2);cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.pick-chip.on{background:var(--brand-soft);border-color:#f0b3c0;color:var(--brand-dark);font-weight:600}
+.pick-chip:active{transform:scale(.96)}
+.pick-empty{text-align:center;color:var(--ink3);font-size:12.5px;padding:16px 0}
 
 .icon-btn{
   border:0;background:transparent;color:var(--ink2);
@@ -211,6 +257,27 @@ main{padding:0 16px}
 .item-ops{display:flex;gap:2px;flex:none}
 .item-ops .icon-btn{font-size:12.5px;width:26px;height:26px;color:var(--ink3)}
 .item-ops .icon-btn:hover{color:var(--brand-dark)}
+
+/* ===================== 弹层内二选一卡片 ===================== */
+.opt-list{display:flex;flex-direction:column;gap:10px}
+.opt-card{
+  display:flex;align-items:flex-start;gap:11px;width:100%;text-align:left;
+  padding:14px 14px 13px;border:1px solid var(--line);border-radius:15px;
+  background:#fdfbfb;cursor:pointer;font-family:inherit;
+  transition:border-color .12s,background .12s,box-shadow .12s;
+}
+.opt-card:hover{border-color:#f0b3c0;background:#fff}
+.opt-card:active{transform:scale(.99)}
+.opt-card .dot{margin-top:6px}
+.opt-main{flex:1;min-width:0;display:block}
+.opt-main b{display:block;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.35}
+.opt-sub{display:block;font-size:12.5px;color:var(--ink2);margin-top:4px;line-height:1.6}
+.opt-meta{display:block;font-size:11.5px;color:var(--ink3);margin-top:5px;line-height:1.55}
+.opt-go{flex:none;align-self:center;color:#d6c3c8;font-size:17px;line-height:1}
+.opt-card.primary{border-color:#f0b3c0;background:var(--brand-soft)}
+.opt-card.primary .dot{background:var(--brand)}
+.opt-card:disabled{opacity:.55;cursor:not-allowed}
+.opt-card:disabled:hover{border-color:var(--line);background:#fdfbfb}
 
 .dot{
   width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;
@@ -550,6 +617,17 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
   <div data-page-node-id="UR7nTru2hvHkQXY7bkytAe" class="sheet-foot" id="sheetFoot"></div>
 </div>
 
+<!-- 二级选择器弹层（日期 / 地区），层级高于档案表单 sheet -->
+<div class="mask pick-mask" data-act="close-pick-sheet" id="pickMask"></div>
+<div class="sheet pick-sheet" id="pickSheet">
+  <div class="sheet-head">
+    <h3 id="pickTitle">选择</h3>
+    <button aria-label="关闭" class="icon-btn" data-act="close-pick-sheet">✕</button>
+  </div>
+  <div class="sheet-body" id="pickBody"></div>
+  <div class="sheet-foot" id="pickFoot"></div>
+</div>
+
 <div data-page-node-id="IOrinqXqPXT5b9MnbR5wuc" class="toast" id="toast"></div>
 <input data-page-node-id="biOgqIREU7kXxhkN6WCxWn" accept=".json,application/json" hidden id="fileInput" type="file">
 <!--pnid:OCyVlFyELFLFz9vVuS8a60--><!-- 相册/文件选择 -->
@@ -663,10 +741,12 @@ var state = loadState();
 
 function loadState(){
   var base = {
-    profile: { name:'', lmp:'', edd:'', height:'', preWeight:'' },
+    profile: { name:'', lmp:'', edd:'', height:'', preWeight:'', province:'', city:'' },
     labs: [],
     exams: [],
-    weights: []
+    weights: [],
+    dadTasks: {},
+    birthGuide: {}
   };
   try{
     var raw = null;
@@ -692,6 +772,9 @@ function loadState(){
         base.exams = Array.isArray(s.exams) ? s.exams : [];
         /* 兼容早期没有体重记录的版本 */
         base.weights = Array.isArray(s.weights) ? s.weights : [];
+        /* 兼容早期没有清单/指南勾选状态的版本 */
+        base.dadTasks   = (s.dadTasks && typeof s.dadTasks === 'object') ? s.dadTasks : {};
+        base.birthGuide = (s.birthGuide && typeof s.birthGuide === 'object') ? s.birthGuide : {};
       }
       if(needMigrate){ window.AndroidBridge.save(raw); } /* 迁移数据落库 */
     }
@@ -904,6 +987,7 @@ function typeWeeks(key){
    ================================================================== */
 var currentTab = 'home';
 var metricPane = 'lab';   // 指标页内部分段：lab（血值） / weight（体重）
+var birthPane = 'dad';    // 生育页内部分段：dad（爸爸行动清单） / guide（出生办理指南）
 
 function render(){
   var main = $('#main');
@@ -912,6 +996,7 @@ function render(){
   else if(currentTab === 'metrics')html = viewMetrics();
   else if(currentTab === 'exams')  html = viewExams();
   else if(currentTab === 'timeline') html = viewTimeline();
+  else if(currentTab === 'birth')  html = viewBirth();
   else                              html = viewSettings();
 
   main.innerHTML = html;
@@ -975,6 +1060,22 @@ function viewHome(){
        +   '<button class="qbtn alt" data-act="add-exam">'
        +     '<span class="qi">＋</span><b>新增产检记录</b><small>B超、NT、糖耐等各类检查</small>'
        +   '</button>'
+       + '</div>';
+
+  /* --- 爸爸行动清单入口 --- */
+  var dadTasks = state.dadTasks || null;
+  var dadDone = 0, dadTotal = 0;
+  if(dadTasks){ for(var dk in dadTasks){ if(dadTasks[dk]) dadDone++; dadTotal++; } }
+  var dadProgress = (dadTasks && dadTotal) ? (dadDone + '/' + dadTotal) : '待开始';
+  html += '<div class="card" data-act="tab" data-tab="birth" style="cursor:pointer;margin-top:14px">'
+       +   '<div class="item">'
+       +     '<span class="dot mint"></span>'
+       +     '<div class="item-main">'
+       +       '<div class="item-title"><b>爸爸行动清单</b></div>'
+       +       '<div class="item-sub">待产到出生，陪产爸爸该做的事</div>'
+       +     '</div>'
+       +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">' + dadProgress + ' ›</span></div>'
+       +   '</div>'
        + '</div>';
 
   /* --- 体重 --- */
@@ -1089,6 +1190,307 @@ function viewHome(){
     html += '</div></div>';
   }
 
+  return html;
+}
+
+/* ---------------- 生育页（爸爸行动清单 / 出生办理指南） ---------------- */
+/* 内容初稿，待逐条复核；睡眠姿势已按现行指南写「仰卧」 */
+var DAD_TASKS = [
+  { id:'d01', stage:'入院待产', title:'确认待产包送进医院', detail:'证件、产妇用品、宝宝衣物分袋装好，放到车里顺手能拿的位置。', tag:'准备' },
+  { id:'d02', stage:'入院待产', title:'记住关键联系电话', detail:'产科护士站、主治医师、月嫂或家政、双方父母，存进手机快捷拨号。', tag:'准备' },
+  { id:'d03', stage:'入院待产', title:'办入院手续、缴押金', detail:'带好身份证、医保卡、孕检档案，确认病房和待产室位置。', tag:'流程' },
+  { id:'d04', stage:'分娩当天', title:'陪产时保持冷静、多说话', detail:'按护士指引陪伴，帮她调整呼吸、擦汗、补水，不说「用力」以外的催促话。', tag:'情感支持' },
+  { id:'d05', stage:'分娩当天', title:'宝宝出生后确认信息', detail:'核对性别、出生时间、体重，记住医生交代的观察事项。', tag:'优先' },
+  { id:'d06', stage:'分娩当天', title:'第一口奶尽早接触', detail:'条件允许时，出生后尽早母婴皮肤接触，配合护士完成初次哺乳。', tag:'护理' },
+  { id:'d07', stage:'住院期间', title:'学会正确拍嗝', detail:'喂奶后竖抱、空心掌由下向上轻拍背部，拍出嗝再放下。', tag:'护理' },
+  { id:'d08', stage:'住院期间', title:'睡眠姿势统一仰卧', detail:'即使吐奶也保持仰卧，侧卧和俯卧会增加风险；枕头不要放。', tag:'优先' },
+  { id:'d09', stage:'住院期间', title:'注意黄疸变化', detail:'观察皮肤和眼白是否明显发黄、范围是否扩大，有异常及时叫护士。', tag:'持续观察' },
+  { id:'d10', stage:'住院期间', title:'记录大小便次数', detail:'留意宝宝吃奶、尿布和大便情况，按护士教的判断是否吃饱。', tag:'持续观察' },
+  { id:'d11', stage:'住院期间', title:'学会换尿布和脐部护理', detail:'脐带未脱落前保持干燥、不沾水，尿布别盖住脐部。', tag:'护理' },
+  { id:'d12', stage:'住院期间', title:'夜间分工、保证休息', detail:'和伴侣分班值守，别两人都熬着，白天轮换补觉。', tag:'情感支持' },
+  { id:'d13', stage:'出院前后', title:'领取出院小结和疫苗本', detail:'收好出院记录、出生医学证明领取凭证、预防接种证，别塞混。', tag:'流程' },
+  { id:'d14', stage:'出院前后', title:'确认复诊时间', detail:'记下产后复查、宝宝满月体检和疫苗预约的具体日期。', tag:'流程' },
+  { id:'d15', stage:'出院前后', title:'布置回家后的睡眠环境', detail:'婴儿床或独立睡眠位，床垫偏硬、无松软被褥和玩偶。', tag:'护理' },
+  { id:'d16', stage:'出院前后', title:'安装好安全座椅', detail:'出院回家路上使用，按说明书固定，别抱着坐车。', tag:'安全' },
+  { id:'d17', stage:'出院前后', title:'约定家里探视规则', detail:'和长辈沟通探视时间，感冒或吸烟的人暂不接触宝宝。', tag:'安全' },
+  { id:'d18', stage:'出生后', title:'办理出生一件事联办', detail:'出生证、户口、医保、社保卡等可否一次联办、怎么办理，见「出生办理指南」中你所在地区的说明。', tag:'流程' },
+  { id:'d19', stage:'出生后', title:'尽早办少儿医保', detail:'多数地区对新生儿参保有时间窗口，越早办越早享受待遇。缴费标准与窗口期见「出生办理指南」中你所在地区的说明。', tag:'优先' },
+  { id:'d20', stage:'出生后', title:'照顾好产妇情绪', detail:'产后几周情绪波动常见，多倾听、少讲道理，异常低落要及时求助。', tag:'情感支持' }
+];
+
+/* 省 / 直辖市 → 主要城市（含直辖市本级）。用于档案地区选择 */
+var REGION_CITIES = {
+  '北京市': ['北京市'], '天津市': ['天津市'], '上海市': ['上海市'], '重庆市': ['重庆市'],
+  '河北省': ['石家庄市','唐山市','保定市','邯郸市','秦皇岛市','张家口市','廊坊市','沧州市'],
+  '山西省': ['太原市','大同市','运城市','临汾市','长治市','晋中市'],
+  '辽宁省': ['沈阳市','大连市','鞍山市','抚顺市','锦州市','营口市'],
+  '吉林省': ['长春市','吉林市','四平市','通化市','延边州'],
+  '黑龙江省': ['哈尔滨市','齐齐哈尔市','牡丹江市','大庆市','佳木斯市'],
+  '江苏省': ['南京市','苏州市','无锡市','常州市','徐州市','南通市','扬州市','盐城市'],
+  '浙江省': ['杭州市','宁波市','温州市','嘉兴市','绍兴市','金华市','台州市','湖州市'],
+  '安徽省': ['合肥市','芜湖市','蚌埠市','阜阳市','安庆市','马鞍山市','滁州市'],
+  '福建省': ['福州市','厦门市','泉州市','漳州市','莆田市','南平市','龙岩市'],
+  '江西省': ['南昌市','赣州市','九江市','上饶市','宜春市','吉安市','抚州市'],
+  '山东省': ['济南市','青岛市','烟台市','潍坊市','淄博市','临沂市','济宁市','威海市'],
+  '河南省': ['郑州市','开封市','洛阳市','平顶山市','安阳市','新乡市','焦作市','许昌市','漯河市','南阳市','商丘市','信阳市','周口市','驻马店市'],
+  '湖北省': ['武汉市','宜昌市','襄阳市','荆州市','黄冈市','孝感市','十堰市'],
+  '湖南省': ['长沙市','株洲市','湘潭市','衡阳市','岳阳市','常德市','郴州市','邵阳市'],
+  '广东省': ['广州市','深圳市','珠海市','佛山市','东莞市','中山市','惠州市','汕头市','湛江市'],
+  '广西壮族自治区': ['南宁市','柳州市','桂林市','梧州市','北海市','玉林市','百色市'],
+  '海南省': ['海口市','三亚市','儋州市','琼海市','文昌市'],
+  '四川省': ['成都市','绵阳市','德阳市','宜宾市','南充市','泸州市','乐山市','达州市'],
+  '贵州省': ['贵阳市','遵义市','六盘水市','安顺市','毕节市','铜仁市'],
+  '云南省': ['昆明市','曲靖市','玉溪市','大理州','红河州','楚雄州','丽江市'],
+  '西藏自治区': ['拉萨市','日喀则市','昌都市','林芝市','山南市'],
+  '陕西省': ['西安市','宝鸡市','咸阳市','渭南市','汉中市','榆林市','延安市'],
+  '甘肃省': ['兰州市','天水市','白银市','庆阳市','张掖市','酒泉市'],
+  '青海省': ['西宁市','海东市','格尔木市','德令哈市'],
+  '宁夏回族自治区': ['银川市','吴忠市','石嘴山市','固原市','中卫市'],
+  '新疆维吾尔自治区': ['乌鲁木齐市','克拉玛依市','吐鲁番市','哈密市','喀什地区','伊犁州'],
+  '内蒙古自治区': ['呼和浩特市','包头市','鄂尔多斯市','赤峰市','通辽市','乌兰察布市'],
+  '香港特别行政区': ['香港'], '澳门特别行政区': ['澳门'], '台湾省': ['台北市','高雄市','台中市','台南市']
+};
+var REGION_PROVINCES = Object.keys(REGION_CITIES);
+
+/* ---------------- 出生办理指南数据 ----------------
+   内容整理至 2026-12。已核实省份写本地要点，其余为省级入口 + 全国通行流程；
+   所有细则、金额、时限以当地官方最新公告为准（页面底部有固定免责说明）。 */
+var GUIDE_UPDATED = '2026-12';
+
+/* 各省（区、市）政务服务平台名称；未列出的地区用通用表述，不猜名字 */
+var PROVINCE_HUB = {
+  '北京市':'京通', '天津市':'津心办', '上海市':'随申办', '重庆市':'渝快办',
+  '河北省':'冀时办', '山西省':'三晋通', '内蒙古自治区':'蒙速办',
+  '辽宁省':'辽事通', '吉林省':'吉事办', '黑龙江省':'全省事',
+  '江苏省':'苏服办', '浙江省':'浙里办', '安徽省':'皖事通', '福建省':'闽政通',
+  '江西省':'赣服通', '山东省':'爱山东', '河南省':'豫事办',
+  '湖北省':'鄂汇办', '湖南省':'湘易办', '广东省':'粤省事',
+  '广西壮族自治区':'智桂通', '海南省':'海易办', '四川省':'天府通办',
+  '贵州省':'贵人服务', '云南省':'一部手机办事通', '陕西省':'秦务员',
+  '甘肃省':'甘快办', '青海省':'青松办', '宁夏回族自治区':'我的宁夏'
+};
+
+/* 已核实的省份要点（依据当地政务服务网公开的办事指南整理） */
+var PROVINCE_DETAIL = {
+  '河南省': [
+    { title:'联办范围', desc:'一次可联办出生医学证明、预防接种证、户口登记、医保参保、社保卡、生育医疗费、生育津贴、育儿指导共 8 项。' },
+    { title:'办理入口', desc:'豫事办 APP、支付宝豫事办小程序或河南政务服务网，搜「出生一件事」。办理免费，一般 5 个工作日办结，进度在豫事办「我的办件」查询。' },
+    { title:'联办条件', desc:'父母一方为河南户籍、省内出生、婚内生育、同民族、非军人、未在线下办过入户、母亲入院已完成人证核验。任一条不满足需分项办理。' },
+    { title:'出生医学证明', desc:'河南出生证首签本身就在联办事项内，申报时选自取或邮寄即可，无需先在线下单独领取。' },
+    { title:'医保缴费', desc:'河南省 2026 年度城乡居民医保个人缴费 400 元/人，建议出生后 90 天内完成参保缴费。年度标准每年可能调整。' }
+  ],
+  '北京市': [
+    { title:'联办范围', desc:'出生医学证明申领、出生登记、城乡居民医保参保登记、社会保障卡申领、预防接种证、生育医疗费用报销、科学育儿指导、新生儿疾病筛查结果查询，共 8 项。' },
+    { title:'办理入口', desc:'北京市政务服务网「高效办成一件事 → 出生」，或京通小程序（微信 / 支付宝 / 百度）。' },
+    { title:'联办条件', desc:'父母双方均为北京市户籍、婚内在本市助产机构出生、不满一周岁、随父母家庭户落户，且父母信息与《北京市母子健康档案》一致。' },
+    { title:'时限', desc:'全流程约 33 个工作日，其中制卡与邮寄约 30 个工作日；社保卡可选邮寄或到银行网点自取。' },
+    { title:'医保', desc:'需在取得户籍后 90 日内办理参保登记；参保登记成功后，于次月 5—20 日通过税务渠道缴费。' }
+  ],
+  '上海市': [
+    { title:'办理入口', desc:'随申办 APP「出生一件事」主题。办理前父亲需先实名登录并授权调用本人电子证照（身份证、户口簿、结婚证等）。' },
+    { title:'办理方式', desc:'由母亲发起申报、一表填报，最后由父亲在随申办签章确认，之后各联办事项推送各部门在线办理，进度可在 APP 内查询。' },
+    { title:'注意', desc:'需父母双方都有实名账号；任一环节未完成签章，联办不会继续推进。' }
+  ],
+  '广东省': [
+    { title:'联办范围', desc:'生育登记凭证、出生医学证明、预防接种电子档案、出生登记、城乡居民医保参保登记、社保卡、新生儿医保缴费、生育医疗费报销、科学育儿指导，共 9 项。' },
+    { title:'办理入口', desc:'下载「粤省事」APP（注意是 APP，不是小程序），首页搜「出生一件事」。' },
+    { title:'联办条件', desc:'母亲在省内具签发资质的助产机构分娩且系首次申领出生证；新生儿不满 1 周岁；父母双方均为广东户籍且婚内，随家庭户落户。' },
+    { title:'时限与材料', desc:'最短 5 个工作日办结（不含制证与邮寄）。材料为父母双方身份证、户口簿、结婚证，可调电子证照；户口簿需入户后到派出所打印。' }
+  ],
+  '浙江省': [
+    { title:'联办范围', desc:'出生医学证明、出生户口登记、城乡居民医保参保（含医保电子码与亲情账户绑定）、生育津贴支付、社保卡申领、预防接种证、育儿补贴申领。' },
+    { title:'办理入口', desc:'浙里办 APP 或浙江政务服务网，搜「新生儿出生一件事」，承诺 14 个工作日办结、零跑动。' },
+    { title:'联办条件', desc:'省内助产机构出生、父母至少一方为浙江户籍、随父或母在省内申报家庭户出生登记、参保类型选户籍地基本医疗保险。' },
+    { title:'注意', desc:'联办至少要选「出生医学证明 + 落户登记」两项；若已线上单办出生证或线下已办，则不能再联办后续事项。' }
+  ]
+};
+
+/* 港澳台不适用内地「出生一件事」流程 */
+var SPECIAL_REGION_NOTE = {
+  '香港特别行政区':'香港的出生登记按当地制度办理（一般需在出生后 42 天内向出生登记处登记），医疗与福利按香港本地安排，内地「出生一件事」流程不适用。',
+  '澳门特别行政区':'澳门的出生登记按当地民事登记制度办理，医疗与福利按澳门本地安排，内地「出生一件事」流程不适用。',
+  '台湾省':'台湾地区的出生登记与医保按当地规定办理，内地「出生一件事」流程不适用。'
+};
+
+/* 全国通行的顺序、材料与注意事项：不含具体金额，避免误导 */
+var GUIDE_COMMON_GROUPS = [
+  { title:'办理顺序与时间节点', items:[
+    { title:'出院前', desc:'在分娩医院完成出生医学证明首签，领取预防接种证并接种首针疫苗。' },
+    { title:'出生 1 个月内', desc:'到父母一方户籍地派出所申报出生登记。多数地区要求一个月内办理，超期需说明情况。' },
+    { title:'出生 90 天内', desc:'办理城乡居民医保参保登记与缴费。多数地区以 90 天作为享受当年待遇的关键窗口，越早办越早生效。' },
+    { title:'参保之后', desc:'申领社会保障卡；生育医疗费报销与生育津贴按当地时限申报，逾期可能不予受理。' }
+  ]},
+  { title:'一般可联办的事项', items:[
+    { title:'出生医学证明', desc:'由分娩医院签发，多数地区已并入联办，申报时可选自取或邮寄。' },
+    { title:'出生户口登记', desc:'在父母一方户籍地派出所办理，通常要求出生后一个月内申报。' },
+    { title:'城乡居民医保参保', desc:'新生儿参保登记，多数地区要求在出生后 90 天内完成，可同步申领医保电子凭证。' },
+    { title:'社会保障卡', desc:'部分地区与联办打包，制卡与邮寄需要额外时间，急用可先办临时凭证。' },
+    { title:'预防接种证', desc:'出生后医院发放纸质证或电子档案，之后按接种证上的时间到社区接种门诊接种。' },
+    { title:'生育医疗费与津贴', desc:'一般由产妇所在单位或医保经办机构办理，注意当地申领时限。' }
+  ]},
+  { title:'一般需要准备的材料', items:[
+    { title:'父母双方证件', desc:'身份证、户口簿、结婚证。多数地区可调用电子证照，不必带原件。' },
+    { title:'出生医学证明', desc:'副页不要自行撕下，由派出所办理入户时留存；撕下、过塑或涂改都可能导致证件作废。' },
+    { title:'孕期建档资料', desc:'母子健康手册等，部分地区要求申报信息与孕期建档信息一致。' }
+  ]},
+  { title:'容易踩的坑', items:[
+    { title:'姓名定了改不了', desc:'出生医学证明一经签发，新生儿姓名不能更改，名字要在申报前定好。' },
+    { title:'不是所有情况都能联办', desc:'非婚生、父母户籍跨省、军人身份、超期未落户等情形，多数地区不支持线上联办，需要分项办理。' },
+    { title:'医保别错过征缴期', desc:'错过参保窗口，可能当年无法享受待遇或需按当地规定补办，具体咨询当地医保局。' }
+  ]}
+];
+
+function provinceHub(pv){ return PROVINCE_HUB[pv] || ''; }
+function hasProvinceDetail(pv){ return !!(pv && PROVINCE_DETAIL[pv]); }
+
+function guideEntryItems(pv){
+  var hub = provinceHub(pv);
+  var where = hub ? ('在' + (pv ? pv + '的' : '') + '「' + hub + '」APP 或小程序')
+                  : '在当地政务服务网或官方政务 APP';
+  var items = [
+    { title:'线上办理', desc: where + '，搜索「出生一件事」或「新生儿出生一件事」，按提示一表申报。' },
+    { title:'线下兜底', desc:'线上办不了或条件不符时，按「医院办出生证 → 派出所落户 → 医保局参保 → 人社或银行领社保卡」逐项办理。' }
+  ];
+  if(pv && !hub){
+    items.push({ title:'平台名称待确认', desc:'该地区政务平台名称尚未核实，请在应用商店搜索本省政务服务 APP，或直接访问省政府服务网查询。' });
+  }
+  return items;
+}
+
+function guideForProvince(province){
+  if(province && SPECIAL_REGION_NOTE[province]){
+    return { kind:'special', note:SPECIAL_REGION_NOTE[province], groups:[] };
+  }
+  var groups = [{ title:'办理入口', items: guideEntryItems(province) }];
+  if(hasProvinceDetail(province)){
+    groups.push({ title:'本地要点（已核实）', items: PROVINCE_DETAIL[province] });
+  }
+  groups = groups.concat(GUIDE_COMMON_GROUPS);
+  return {
+    kind: hasProvinceDetail(province) ? 'detail' : (province ? 'hub' : 'generic'),
+    note: '',
+    groups: groups
+  };
+}
+
+/** 地区文案：省 · 市；只选了省、或直辖市省市同名时只显示一个 */
+function regionText(pv, c){
+  if(!pv) return '';
+  return (c && c !== pv) ? (pv + ' · ' + c) : pv;
+}
+
+function viewBirth(){
+  var html = '<div class="seg-tabs">'
+    + '<button data-act="birth-pane" data-pane="dad" class="' + (birthPane === 'dad' ? 'active' : '') + '">爸爸行动清单</button>'
+    + '<button data-act="birth-pane" data-pane="guide" class="' + (birthPane === 'guide' ? 'active' : '') + '">出生办理指南</button>'
+    + '</div>';
+  return html + (birthPane === 'guide' ? viewBirthGuide() : viewDadTasks());
+}
+
+function viewDadTasks(){
+  var done = 0;
+  DAD_TASKS.forEach(function(t){ if(state.dadTasks[t.id]) done++; });
+  var total = DAD_TASKS.length;
+  var pct = total ? Math.round(done / total * 100) : 0;
+
+  var html = '<div class="card" style="margin-bottom:14px">'
+    + '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">'
+    +   '<b style="font-size:14px">完成进度</b>'
+    +   '<span style="font-size:13px;color:var(--mint)">已办 ' + done + ' / ' + total + ' · ' + pct + '%</span>'
+    + '</div>'
+    + '<div class="hero-bar" style="background:var(--mint-soft)"><i style="width:' + pct + '%;background:var(--mint)"></i></div>'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">'
+    +   '<span style="font-size:12px;color:var(--ink3)">待产到出生后，陪产爸爸逐条对照</span>'
+    +   (done ? '<button class="btn btn-danger" data-act="reset-dad" style="padding:5px 14px;font-size:12px;border-radius:999px">重置</button>' : '')
+    + '</div>'
+    + '</div>';
+
+  var lastStage = '';
+  DAD_TASKS.forEach(function(t){
+    if(t.stage !== lastStage){
+      lastStage = t.stage;
+      html += '<div class="sec-title"><h3>' + esc(t.stage) + '</h3></div>';
+    }
+    var checked = !!state.dadTasks[t.id];
+    html += '<div class="card" data-act="toggle-dad" data-id="' + t.id + '" style="cursor:pointer;margin-bottom:10px">'
+      + '<div class="item">'
+      +   '<span class="dot ' + (checked ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
+      +   '<div class="item-main">'
+      +     '<div class="item-title"><b style="' + (checked ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(t.title) + '</b>'
+      +       '<span class="badge ' + (t.tag === '优先' ? 'bad' : t.tag === '流程' ? 'now' : 'mute') + '">' + esc(t.tag) + '</span></div>'
+      +     '<div class="item-sub">' + esc(t.detail) + '</div>'
+      +   '</div>'
+      +   '<div class="item-ops"><span style="font-size:16px;color:' + (checked ? 'var(--mint)' : 'var(--ink3)') + '">' + (checked ? '☑' : '☐') + '</span></div>'
+      + '</div>'
+      + '</div>';
+  });
+  html += '<p class="placeholder-note">内容初稿，逐条复核后定稿。医学与安全提示以医生和专业机构意见为准。</p>';
+  return html;
+}
+
+function viewBirthGuide(){
+  var province = state.profile.province || '';
+  var city = state.profile.city || '';
+  var guide = guideForProvince(province);
+  var regionTxt = regionText(province, city) || '未设置';
+  var hub = provinceHub(province);
+
+  var badge = !province ? '<span class="badge mute">通用</span>'
+    : guide.kind === 'detail' ? '<span class="badge ok">已收录明细</span>'
+    : guide.kind === 'special' ? '<span class="badge warn">不适用内地流程</span>'
+    : '<span class="badge now">省级通用</span>';
+
+  var hint = '';
+  if(!province){
+    hint = '尚未设置地区，当前显示通用办理路径。在「孕期档案」里选好地区后，这里会显示对应省份的办理入口。';
+  }else if(guide.kind === 'detail'){
+    hint = '已收录' + province + '的办理入口与本地要点，整理至 ' + GUIDE_UPDATED + '。';
+  }else if(guide.kind === 'hub'){
+    hint = '已按' + province + '的办理入口整理通用流程，该省具体细则、金额与时限请以当地最新公告为准。';
+  }else if(guide.kind === 'special'){
+    hint = '当前地区不适用内地「出生一件事」联办流程。';
+  }
+
+  var html = '<div class="card" style="margin-bottom:14px;padding:13px 16px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
+    +   '<span style="font-size:13px;color:var(--ink)">地区：<b>' + esc(regionTxt) + '</b> ' + badge + '</span>'
+    +   '<button class="btn btn-ghost btn-mini" data-act="edit-profile">' + (province ? '修改' : '去设置') + '</button>'
+    + '</div>'
+    + '<div style="font-size:12.5px;color:var(--ink2);line-height:1.6;margin-top:8px">' + esc(hint) + '</div>'
+    + '</div>';
+
+  if(guide.kind === 'special'){
+    html += '<div class="card"><div class="list"><div class="item">'
+      +   '<span class="dot mint" style="margin-top:5px"></span>'
+      +   '<div class="item-main"><div class="item-note">' + esc(guide.note) + '</div></div>'
+      + '</div></div></div>';
+  }else{
+    guide.groups.forEach(function(g){
+      html += '<div class="sec-title"><h3>' + esc(g.title) + '</h3></div>';
+      html += '<div class="card"><div class="list">';
+      g.items.forEach(function(it){
+        html += '<div class="item">'
+          +   '<span class="dot mint" style="margin-top:5px"></span>'
+          +   '<div class="item-main">'
+          +     '<div class="item-title"><b>' + esc(it.title) + '</b></div>'
+          +     '<div class="item-note">' + esc(it.desc) + '</div>'
+          +   '</div>'
+          + '</div>';
+      });
+      html += '</div></div>';
+    });
+  }
+
+  /* 底部免责说明：固定展示，不随地区变化 */
+  html += '<div class="card" style="margin-top:16px;background:var(--amber-soft);border:1px solid #f6e6cb;box-shadow:none">'
+    + '<div style="font-size:12.5px;color:var(--amber);line-height:1.75">'
+    +   '<b>免责说明</b><br>'
+    +   '本页内容仅为个人备忘整理，不构成官方解释，也不作为办理依据。各地政策、办理入口、缴费标准与办理时限都可能调整，实际办理请以当地卫健、公安、医保等部门及政务服务平台发布的最新公告为准。'
+    + '</div>'
+    + '<div style="font-size:12px;color:var(--ink3);line-height:1.7;margin-top:8px">'
+    +   '内容整理至 ' + GUIDE_UPDATED + ' · 办理前建议在' + (hub ? '「' + esc(hub) + '」或' : '') + '当地政务服务网核对最新办事指南'
+    + '</div>'
+    + '</div>';
   return html;
 }
 
@@ -1221,7 +1623,7 @@ function viewWeightPane(){
   }else if(!st.bmi){
     html += '<div class="card" style="margin-bottom:12px;font-size:12.5px;color:var(--ink2);line-height:1.65">'
          +   '填写 <b>身高</b> 和 <b>孕前体重</b> 后，这里会显示个性化的增重推荐区间。'
-         +   '<button class="link" style="font-size:12.5px" data-act="edit-profile">去填写 ›</button></div>';
+         +   ' <button class="btn btn-ghost btn-mini" style="margin-left:6px;vertical-align:middle" data-act="edit-profile">去填写</button></div>';
   }
 
   /* 曲线 */
@@ -1415,8 +1817,8 @@ function viewSettings(){
   var edd = getEdd();
   var html = '';
 
-  html += '<div class="sec-title"><h3>孕期档案</h3>'
-       +  '<button class="link" data-act="edit-profile">编辑 ›</button></div>';
+  html += '<div class="sec-title" style="align-items:center"><h3>孕期档案</h3>'
+       +  '<button class="btn btn-ghost btn-mini" data-act="edit-profile">编辑</button></div>';
 
   html += '<div class="card">'
        +   '<div class="set-row"><span class="k">昵称</span><span class="v">' + (p.name ? esc(p.name) : '未填写') + '</span></div>'
@@ -1425,19 +1827,14 @@ function viewSettings(){
        +   '<div class="set-row"><span class="k">当前孕周</span><span class="v">' + fmtWeek(g) + '</span></div>'
        +   '<div class="set-row"><span class="k">身高 / 孕前体重</span><span class="v">'
        +      ((p.height ? p.height + ' cm' : '—') + ' / ' + (p.preWeight ? p.preWeight + ' kg' : '—')) + '</span></div>'
+       +   '<div class="set-row"><span class="k">所在地区</span><span class="v">'
+       +      (regionText(p.province, p.city) ? esc(regionText(p.province, p.city)) : '未填写') + '</span></div>'
        + '</div>';
 
   html += '<div class="sec-title"><h3>数据</h3></div>';
   /* 统计报告照片数量与占用空间 */
-  var imgCount = 0, imgBytes = 0;
-  state.exams.forEach(function(e){
-    (e.images || []).forEach(function(im){
-      imgCount++;
-      if(im.data) imgBytes += Math.round((im.data.length - 22) * 0.75);
-    });
-  });
-  var imgSize = imgBytes > 1048576 ? (imgBytes / 1048576).toFixed(1) + ' MB'
-              : imgBytes > 0 ? Math.max(1, Math.round(imgBytes / 1024)) + ' KB' : '0 KB';
+  var ps = photoStats();
+  var imgCount = ps.count, imgSize = fmtSize(ps.bytes);
 
   html += '<div class="card">'
        +   '<div class="set-row"><span class="k">血值记录</span><span class="v">' + state.labs.length + ' 条</span></div>'
@@ -1450,9 +1847,10 @@ function viewSettings(){
        +     '<button class="btn btn-ghost" data-act="export-csv">导出表格</button>'
        +     '<button class="btn btn-danger" data-act="clear-all">清空数据</button>'
        +   '</div>'
+       +   '<p class="placeholder-note" style="margin-top:10px">点「导出备份」会先让你选：轻量备份只含文字与指标（几十 KB），换机搬家才连报告照片一起打包。</p>'
        + '</div>';
 
-  html += '<p class="placeholder-note">所有数据只保存在这台设备的浏览器里，不会上传到任何服务器。换手机或清理浏览器数据前，记得先「导出备份」，之后用「导入备份」恢复。<br><br>'
+  html += '<p class="placeholder-note">所有数据只保存在这台设备上，不会上传到任何服务器。换手机或清理数据前，先「导出备份」，之后用「导入备份」恢复。轻量备份不含报告照片；整包搬家请在「导出备份」弹窗里选「换机搬家 · 含原图」。<br><br>'
        +  '本工具用于个人记录，检查结果与诊断请以医生意见为准。</p>';
 
   html += '<div style="text-align:center;padding:26px 0 8px;font-size:11.5px;color:var(--ink3)">好孕日记 · 陪伴每一周</div>';
@@ -2147,6 +2545,8 @@ window.addEventListener('resize', function(){
    8. 弹层
    ================================================================== */
 var sheetSubmit = null;
+var confirmCb = null;
+var confirmCancelCb = null;
 
 function openSheet(title, bodyHtml, footHtml){
   $('#sheetTitle').textContent = title;
@@ -2159,10 +2559,166 @@ function openSheet(title, bodyHtml, footHtml){
 }
 
 function closeSheet(){
+  var onCancel = confirmCancelCb;
   $('#sheet').classList.remove('on');
   $('#mask').classList.remove('on');
   document.body.style.overflow = '';
   sheetSubmit = null;
+  confirmCb = null;
+  confirmCancelCb = null;
+  if(typeof onCancel === 'function') onCancel();
+}
+
+/* 统一二次确认：自定义弹层，不再使用系统 confirm/alert */
+function confirmSheet(title, msgHtml, okText, onOk, danger, onCancel){
+  confirmCb = onOk;
+  confirmCancelCb = onCancel || null;
+  openSheet(title,
+    '<p class="placeholder-note" style="margin:2px 0 4px;line-height:1.75">' + msgHtml + '</p>',
+    '<div style="display:flex;gap:10px">'
+    + '<button class="btn btn-ghost" style="flex:1" data-act="close-sheet">取消</button>'
+    + '<button class="btn ' + (danger ? 'btn-danger' : 'btn-primary') + '" style="flex:1" data-act="confirm-yes">' + (okText || '确定') + '</button>'
+    + '</div>');
+}
+
+/* ==================================================================
+   8.1 二级选择器（日期 / 地区），风格与主弹层统一
+   ================================================================== */
+var pickDateCb = null, pickDateY = 0, pickDateM = 0, pickDateD = 0, pickDateMode = 'day';
+var pickRegionCb = null, pickProvince = '', pickCity = '', pickRegionPhase = 'province';
+
+function showPick(title){
+  $('#pickTitle').textContent = title;
+  $('#pickSheet').classList.add('on');
+  $('#pickMask').classList.add('on');
+}
+function setPick(html, footHtml){
+  var sc = $('#pickBody').scrollTop;
+  $('#pickBody').innerHTML = html;
+  $('#pickFoot').innerHTML = footHtml || '';
+  $('#pickBody').scrollTop = sc;
+}
+function closePickSheet(){
+  $('#pickSheet').classList.remove('on');
+  $('#pickMask').classList.remove('on');
+  pickDateCb = null; pickRegionCb = null;
+}
+function daysInMonth(y, m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+
+/* ---- 日期（日历式，参考 Semi DatePicker 版式） ---- */
+function openDatePicker(initial, onConfirm){
+  pickDateCb = onConfirm;
+  var base = (initial && !isNaN(d2n(initial))) ? initial : todayStr();
+  var p = base.split('-');
+  pickDateY = +p[0]; pickDateM = +p[1]; pickDateD = +p[2];
+  pickDateMode = 'day';
+  renderDatePicker();
+  showPick('选择日期');
+  $('#pickBody').scrollTop = 0;
+}
+function pickDateVal(){
+  return pickDateY + '-' + String(pickDateM).padStart(2,'0') + '-' + String(pickDateD).padStart(2,'0');
+}
+function renderDatePicker(){
+  var y = pickDateY, m = pickDateM, d = pickDateD;
+  var dim = daysInMonth(y, m);
+  if(d > dim){ d = dim; pickDateD = d; }
+
+  var html = '';
+  if(pickDateMode === 'month'){
+    /* 年月面板：‹ 年 › + 12 个月 */
+    html += '<div class="dp-head m3">'
+      + '<button class="dp-nav" data-act="dp-prev" aria-label="上一年">‹</button>'
+      + '<button class="dp-title" data-act="dp-toggle">' + y + ' 年<i>▼</i></button>'
+      + '<button class="dp-nav" data-act="dp-next" aria-label="下一年">›</button>'
+      + '</div>';
+    html += '<div class="dp-months">';
+    for(var mm = 1; mm <= 12; mm++){
+      html += '<button class="dp-month' + (mm === m ? ' on' : '') + '" data-act="dp-month" data-v="' + mm + '">' + mm + ' 月</button>';
+    }
+    html += '</div>';
+  }else{
+    var wd = ['日','一','二','三','四','五','六'];
+    var tn = d2n(todayStr());
+    var selN = d2n(y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0'));
+    var first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    var cells = Math.ceil((first + dim) / 7) * 7;
+    if(cells < 35) cells = 35;
+
+    html += '<div class="dp-head">'
+      + '<button class="dp-nav jump" data-act="dp-prev-year" aria-label="上一年">«</button>'
+      + '<button class="dp-nav" data-act="dp-prev" aria-label="上个月">‹</button>'
+      + '<button class="dp-title" data-act="dp-toggle">' + y + ' 年 ' + m + ' 月<i>▼</i></button>'
+      + '<button class="dp-nav" data-act="dp-next" aria-label="下个月">›</button>'
+      + '<button class="dp-nav jump" data-act="dp-next-year" aria-label="下一年">»</button>'
+      + '</div>';
+
+    html += '<div class="dp-week">';
+    for(var w = 0; w < 7; w++){
+      html += '<span>' + wd[w] + '</span>';
+    }
+    html += '</div>';
+
+    html += '<div class="dp-grid">';
+    for(var i = 0; i < cells; i++){
+      var day = i - first + 1;
+      if(day < 1 || day > dim){
+        html += '<span class="dp-day blank"></span>';
+        continue;
+      }
+      var n = d2n(y + '-' + String(m).padStart(2,'0') + '-' + String(day).padStart(2,'0'));
+      var cls = 'dp-day';
+      if(n === selN) cls += ' on';
+      if(n === tn) cls += ' today';
+      html += '<button class="' + cls + '" data-act="dp-day" data-v="' + day + '">' + day + '</button>';
+    }
+    html += '</div>';
+  }
+
+  var wk = ['周日','周一','周二','周三','周四','周五','周六'][new Date(d2n(pickDateVal())).getUTCDay()];
+  html += '<div class="dp-preview">已选 <b>' + pickDateVal() + '</b> · ' + wk + '</div>';
+
+  setPick('<div class="dp-wrap">' + html + '</div>',
+    '<div class="dp-foot">'
+    + '<button class="btn btn-ghost" data-act="dp-today">今天</button>'
+    + '<button class="btn btn-primary" data-act="pick-date-ok">确定</button>'
+    + '</div>');
+}
+
+/* ---- 地区 ---- */
+/* 单字段「地区」：未选过省时先进省阶段；已选过则直接进城市阶段，可点「重新选省」回退 */
+function openRegionPicker(province, city, onConfirm){
+  pickRegionCb = onConfirm;
+  pickProvince = province || '';
+  pickCity = city || '';
+  pickRegionPhase = pickProvince ? 'city' : 'province';
+  renderRegionPicker();
+  showPick('选择地区');
+  $('#pickBody').scrollTop = 0;
+}
+function renderRegionPicker(){
+  var html = '';
+  if(pickRegionPhase === 'province'){
+    html += '<div class="pick-sec">省 / 直辖市（共 ' + REGION_PROVINCES.length + ' 个）</div>';
+    html += '<div class="pick-grid" style="grid-template-columns:repeat(3,1fr)">';
+    REGION_PROVINCES.forEach(function(pv){
+      html += '<button class="pick-chip' + (pv===pickProvince?' on':'') + '" data-act="pick-prov" data-v="' + esc(pv) + '" style="font-size:12.5px;padding:9px 2px">' + esc(pv) + '</button>';
+    });
+    html += '</div>';
+    setPick(html, '');
+  }else{
+    var list = REGION_CITIES[pickProvince] || [];
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 6px">'
+      + '<button class="btn btn-ghost btn-mini" data-act="pick-back">‹ 重新选省</button>'
+      + '<span style="font-size:12.5px;color:var(--ink2)">' + esc(pickProvince) + '</span></div>';
+    html += '<div class="pick-sec">城市（可不填）</div>';
+    html += '<div class="pick-grid" style="grid-template-columns:repeat(3,1fr)">';
+    list.forEach(function(c){
+      html += '<button class="pick-chip' + (c===pickCity?' on':'') + '" data-act="pick-city-sel" data-v="' + esc(c) + '" style="font-size:12.5px;padding:9px 2px">' + esc(c) + '</button>';
+    });
+    html += '</div>';
+    setPick(html, '<button class="btn btn-primary btn-block" data-act="pick-region-ok">确定</button>');
+  }
 }
 
 /* ==================================================================
@@ -2308,27 +2864,27 @@ function openProfileForm(){
     + '<div class="field"><label>昵称（选填）</label>'
     +   '<input class="input" id="fName" placeholder="怎么称呼你" value="' + esc(p.name) + '"></div>'
     + '<div class="field"><label class="req">末次月经第一天</label>'
-    +   '<input class="input" type="date" id="fLmp" value="' + esc(p.lmp) + '"></div>'
+    +   '<input class="input pick-field" id="fLmp" readonly placeholder="点击选择日期" value="' + esc(p.lmp) + '" data-act="pick-lmp"></div>'
     + '<div class="field"><label class="req">预产期</label>'
-    +   '<input class="input" type="date" id="fEdd" value="' + esc(getEdd()) + '"></div>'
+    +   '<input class="input pick-field" id="fEdd" readonly placeholder="点击选择日期" value="' + esc(getEdd()) + '" data-act="pick-edd"></div>'
     + '<p class="hint">两项会自动换算（预产期 = 末次月经 + 280 天）。若医生给过预产期，直接改上面那一项即可。</p>'
     + '<div class="grid2" style="margin-top:14px">'
     +   '<div class="field" style="margin:0"><label>身高（cm）</label>'
     +     '<input class="input" type="number" inputmode="decimal" id="fHeight" placeholder="160" value="' + esc(p.height) + '"></div>'
     +   '<div class="field" style="margin:0"><label>孕前体重（kg）</label>'
     +     '<input class="input" type="number" inputmode="decimal" id="fWeight" placeholder="52" value="' + esc(p.preWeight) + '"></div>'
-    + '</div>';
+    + '</div>'
+    + '<div class="field" style="margin-top:14px"><label>地区</label>'
+    +   '<input class="input pick-field" id="fRegion" readonly placeholder="点击选择地区" value="' + esc(regionText(p.province, p.city)) + '" data-act="pick-region"></div>'
+    + '<p class="hint">地区用于「出生办理指南」按省 / 直辖市显示对应政策，仅河南已收录明细，其余地区显示通用建议。</p>'
+    + '<input type="hidden" id="fProvince" value="' + esc(p.province || '') + '">'
+    + '<input type="hidden" id="fCity" value="' + esc(p.city || '') + '">';
 
   openSheet('孕期档案', body,
     '<button class="btn btn-primary btn-block" data-act="save-profile">保存</button>');
 
   var lmpEl = $('#fLmp'), eddEl = $('#fEdd');
-  lmpEl.addEventListener('change', function(){
-    if(lmpEl.value) eddEl.value = n2d(d2n(lmpEl.value) + 280 * DAY);
-  });
-  eddEl.addEventListener('change', function(){
-    if(eddEl.value) lmpEl.value = n2d(d2n(eddEl.value) - 280 * DAY);
-  });
+  var provinceEl = $('#fProvince'), cityEl = $('#fCity');
 
   sheetSubmit = function(){
     var lmp = lmpEl.value;
@@ -2340,6 +2896,8 @@ function openProfileForm(){
     state.profile.edd = edd || n2d(d2n(lmp) + 280 * DAY);
     state.profile.height = $('#fHeight').value;
     state.profile.preWeight = $('#fWeight').value;
+    state.profile.province = provinceEl.value;
+    state.profile.city = cityEl.value;
 
     saveState();
     render();
@@ -2357,7 +2915,7 @@ function openLabForm(lab){
 
   var body = ''
     + '<div class="field"><label class="req">抽血日期</label>'
-    +   '<input class="input" type="date" id="labDate" value="' + esc(d.date) + '"></div>'
+    +   '<input class="input pick-field" id="labDate" readonly placeholder="点击选择日期" value="' + esc(d.date) + '" data-act="pick-date" data-target="labDate"></div>'
     + '<div class="grid2">'
     +   '<div class="field"><label>HCG（mIU/mL）</label>'
     +     '<input class="input" type="number" inputmode="decimal" id="labHcg" placeholder="如 1240" value="' + (num(d.hcg) ? num(d.hcg) : '') + '"></div>'
@@ -2422,7 +2980,7 @@ function openWeightForm(w){
 
   var body = ''
     + '<div class="field"><label class="req">记录日期</label>'
-    +   '<input class="input" type="date" id="wDate" value="' + esc(d.date) + '"></div>'
+    +   '<input class="input pick-field" id="wDate" readonly placeholder="点击选择日期" value="' + esc(d.date) + '" data-act="pick-date" data-target="wDate"></div>'
     + '<div class="field"><label class="req">体重（kg）</label>'
     +   '<input class="input" type="number" inputmode="decimal" step="0.1" id="wKg" placeholder="如 58.2" value="'
     +   (num(d.kg) ? num(d.kg) : '') + '"></div>'
@@ -2499,7 +3057,7 @@ function openExamForm(exam, presetType){
 
   var body = ''
     + '<div class="field"><label class="req">检查日期</label>'
-    +   '<input class="input" type="date" id="exDate" value="' + esc(d.date) + '"></div>'
+    +   '<input class="input pick-field" id="exDate" readonly placeholder="点击选择日期" value="' + esc(d.date) + '" data-act="pick-date" data-target="exDate"></div>'
     + '<div class="field"><label class="req">检查项目</label>'
     +   '<select id="exType">' + opts + '</select></div>'
     + '<div class="field"><label>医院 / 科室</label>'
@@ -2690,21 +3248,121 @@ function download(filename, content, mime){
   return false;
 }
 
-function exportJson(){
+/** 备份用记录；withPhotos=false 时剥掉照片 base64，只留张数 */
+function examForBackup(e, withPhotos){
+  var o = {
+    id: e.id,
+    date: e.date,
+    type: e.type,
+    hospital: e.hospital,
+    result: e.result,
+    items: e.items,
+    note: e.note,
+    created: e.created
+  };
+  if(withPhotos){
+    o.images = (e.images || []).map(function(im){
+      return { data: im.data, thumb: im.thumb, w: im.w, h: im.h };
+    });
+  }else{
+    o.imageCount = (e.images || []).length;
+  }
+  return o;
+}
+
+/** 报告照片占用统计：{ count, bytes } */
+function photoStats(){
+  var count = 0, bytes = 0;
+  state.exams.forEach(function(e){
+    (e.images || []).forEach(function(im){
+      count++;
+      if(im.data) bytes += Math.round((im.data.length - 22) * 0.75);
+    });
+  });
+  return { count: count, bytes: bytes };
+}
+
+function fmtSize(bytes){
+  return bytes > 1048576 ? (bytes / 1048576).toFixed(1) + ' MB'
+       : bytes > 0 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : '0 KB';
+}
+
+/**
+ * 导出备份。
+ * withPhotos=false（默认）：纯数据包，不含照片 base64。几十张原图就是几百 MB，
+ *   WebView 里 stringify + btoa 极易 OOM，日常备份走这条。
+ * withPhotos=true：完整包，连照片一起写进去，用于换手机整包搬家。
+ */
+function exportJson(withPhotos){
+  var st = photoStats();
+  var withImg = !!withPhotos && st.count > 0;
+
   var data = JSON.stringify({
     app: 'haoyun-journal',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    photos: withImg ? 'included' : 'excluded',
     profile: state.profile,
     labs: state.labs,
     weights: state.weights,
-    exams: state.exams
+    exams: state.exams.map(function(e){ return examForBackup(e, withImg); }),
+    dadTasks: state.dadTasks,
+    birthGuide: state.birthGuide
   }, null, 2);
 
+  var name = '好孕日记备份-' + todayStr() + (withImg ? '-含照片' : '') + '.json';
+
   /* 原生层已保存时会自行提示，这里只在浏览器环境提示 */
-  if(!download('好孕日记备份-' + todayStr() + '.json', data, 'application/json')){
+  if(!download(name, data, 'application/json')){
     toast('备份已导出');
   }
+}
+
+/** 导出前先让用户选轻重：轻量备份 / 换机搬家（含原图） */
+function openExportChoice(){
+  var st = photoStats();
+  var fullSub = st.count
+    ? '连 ' + st.count + ' 张报告照片（约 ' + fmtSize(st.bytes) + '）一起打包'
+    : '当前还没有报告照片，导出结果与轻量备份相同';
+  var fullMeta = st.count
+    ? '换新手机时用这个，导入后照片一起回来；文件较大，导出时可能卡顿十几秒'
+    : '有新报告并加了照片后，这里才会真正变大';
+
+  openSheet('导出备份',
+    '<div class="opt-list">'
+    + '<button class="opt-card primary" data-act="export-json-light">'
+    +   '<span class="dot"></span>'
+    +   '<span class="opt-main">'
+    +     '<b>轻量备份</b>'
+    +     '<span class="opt-sub">只含文字、指标与清单，通常几十 KB</span>'
+    +     '<span class="opt-meta">日常备份用这个；换设备后照片不会跟着走</span>'
+    +   '</span>'
+    +   '<span class="opt-go">›</span>'
+    + '</button>'
+    + '<button class="opt-card" data-act="export-json-full">'
+    +   '<span class="dot mint"></span>'
+    +   '<span class="opt-main">'
+    +     '<b>换机搬家 · 含原图</b>'
+    +     '<span class="opt-sub">' + fullSub + '</span>'
+    +     '<span class="opt-meta">' + fullMeta + '</span>'
+    +   '</span>'
+    +   '<span class="opt-go">›</span>'
+    + '</button>'
+    + '</div>',
+    '<button class="btn btn-ghost btn-block" data-act="close-sheet">取消</button>');
+}
+
+/** 完整备份（含原图）：选项卡片里已说明体积，这里直接开工 */
+function exportJsonFull(){
+  var st = photoStats();
+  if(!st.count){
+    toast('暂无报告照片，已导出普通备份');
+    exportJson(false);
+    return;
+  }
+  toast('正在生成完整备份…');
+  /* 让 toast 先绘制，再做 stringify + base64 这类同步重活 */
+  setTimeout(function(){ exportJson(true); }, 80);
 }
 
 function exportCsv(){
@@ -2752,28 +3410,61 @@ function exportCsv(){
   }
 }
 
+var pendingImport = null;
+
 function importJson(file){
   var reader = new FileReader();
   reader.onload = function(){
     try{
       var d = JSON.parse(reader.result);
       if(!d || (!d.labs && !d.exams && !d.weights && !d.profile)) throw new Error('格式不对');
+      pendingImport = d;
 
-      if(!confirm('导入会覆盖当前所有记录，确定继续吗？')) return;
-
-      state.profile = Object.assign({ name:'', lmp:'', edd:'', height:'', preWeight:'' }, d.profile || {});
-      state.labs    = Array.isArray(d.labs) ? d.labs.map(normalizeLab) : [];
-      state.weights = Array.isArray(d.weights) ? d.weights.map(normalizeWeight) : [];
-      state.exams   = Array.isArray(d.exams) ? d.exams.map(normalizeExam) : [];
-
-      saveState();
-      render();
-      toast('导入成功');
+      var hasPhotos = d.photos !== 'excluded' && (d.exams || []).some(function(e){
+        return e.images && e.images.length;
+      });
+      confirmSheet('导入备份',
+        '将用备份内容覆盖当前记录：血值 ' + (d.labs || []).length + ' 条、体重 ' + (d.weights || []).length
+        + ' 条、产检 ' + (d.exams || []).length + ' 条。'
+        + (hasPhotos
+            ? '备份内含报告照片，会一并恢复。'
+            : '备份不含报告照片（导出时已排除）。本机同一记录的已有照片会保留，但换设备后原图无法恢复。'),
+        '覆盖导入', doImport, true);
     }catch(err){
       toast('导入失败：文件格式不正确');
     }
   };
   reader.readAsText(file);
+}
+
+function doImport(){
+  var d = pendingImport;
+  pendingImport = null;
+  if(!d) return;
+
+  /* 备份不含照片时，按记录 id 保留本机已有的照片，避免同机恢复把原图冲掉 */
+  var prev = {};
+  state.exams.forEach(function(e){ prev[e.id] = e; });
+  var keptPhotos = 0;
+
+  state.profile = Object.assign({ name:'', lmp:'', edd:'', height:'', preWeight:'', province:'', city:'' }, d.profile || {});
+  state.labs    = Array.isArray(d.labs) ? d.labs.map(normalizeLab) : [];
+  state.weights = Array.isArray(d.weights) ? d.weights.map(normalizeWeight) : [];
+  state.exams   = Array.isArray(d.exams) ? d.exams.map(function(raw){
+    var e = normalizeExam(raw);
+    if(!e.images.length && prev[e.id] && prev[e.id].images && prev[e.id].images.length){
+      e.images = prev[e.id].images;
+      keptPhotos += e.images.length;
+    }
+    return e;
+  }) : [];
+  /* 兼容旧备份：没有新字段时置空，不报错 */
+  state.dadTasks   = (d.dadTasks && typeof d.dadTasks === 'object') ? d.dadTasks : {};
+  state.birthGuide = (d.birthGuide && typeof d.birthGuide === 'object') ? d.birthGuide : {};
+
+  saveState();
+  render();
+  toast(keptPhotos ? '导入成功，已保留本机 ' + keptPhotos + ' 张照片' : '导入成功');
 }
 
 function normalizeLab(l){
@@ -2816,9 +3507,13 @@ function normalizeWeight(w){
    ================================================================== */
 function loadDemo(){
   if(state.labs.length || state.exams.length || state.weights.length){
-    if(!confirm('将追加一组示例数据用于预览，确定吗？')) return;
+    confirmSheet('载入示例数据', '当前已有记录，载入会再追加一组示例数据用于预览，确定吗？', '载入', demoApply);
+    return;
   }
+  demoApply();
+}
 
+function demoApply(){
   var today = todayStr();
   var lmp = n2d(d2n(today) - 168 * DAY);   // 24 周
 
@@ -2931,6 +3626,114 @@ document.addEventListener('click', function(e){
       if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
       break;
 
+    /* ---- 档案：日期选择 ---- */
+    case 'pick-lmp':
+      openDatePicker($('#fLmp').value, function(v){
+        $('#fLmp').value = v;
+        if(v) $('#fEdd').value = n2d(d2n(v) + 280 * DAY);
+      });
+      break;
+    case 'pick-edd':
+      openDatePicker($('#fEdd').value, function(v){
+        $('#fEdd').value = v;
+        if(v) $('#fLmp').value = n2d(d2n(v) - 280 * DAY);
+      });
+      break;
+    /* ---- 其它表单日期（血值/体重/产检）通用 ---- */
+    case 'pick-date':
+      (function(){
+        var tgt = el.dataset.target;
+        if(!tgt) return;
+        var inp = document.getElementById(tgt);
+        if(!inp) return;
+        openDatePicker(inp.value, function(v){ inp.value = v; });
+      })();
+      break;
+
+    /* ---- 日期选择器内部（日历式） ---- */
+    case 'dp-prev-year':
+      pickDateY--;
+      renderDatePicker();
+      break;
+    case 'dp-next-year':
+      pickDateY++;
+      renderDatePicker();
+      break;
+    case 'dp-prev':
+      if(pickDateMode === 'month'){ pickDateY--; }
+      else if(--pickDateM < 1){ pickDateM = 12; pickDateY--; }
+      renderDatePicker();
+      break;
+    case 'dp-next':
+      if(pickDateMode === 'month'){ pickDateY++; }
+      else if(++pickDateM > 12){ pickDateM = 1; pickDateY++; }
+      renderDatePicker();
+      break;
+    case 'dp-toggle':
+      pickDateMode = pickDateMode === 'month' ? 'day' : 'month';
+      renderDatePicker();
+      break;
+    case 'dp-month':
+      pickDateM = +el.dataset.v;
+      pickDateMode = 'day';
+      renderDatePicker();
+      break;
+    case 'dp-day':
+      pickDateD = +el.dataset.v;
+      renderDatePicker();
+      break;
+    case 'dp-today':
+      (function(){
+        var t = todayStr().split('-');
+        pickDateY = +t[0]; pickDateM = +t[1]; pickDateD = +t[2];
+        pickDateMode = 'day';
+        renderDatePicker();
+      })();
+      break;
+    case 'pick-date-ok':
+      (function(){
+        var val = pickDateVal();
+        var cb = pickDateCb;
+        closePickSheet();
+        if(typeof cb === 'function') cb(val);
+      })();
+      break;
+
+    /* ---- 档案：地区选择（单字段，省 → 市联动） ---- */
+    case 'pick-region':
+      openRegionPicker($('#fProvince').value, $('#fCity').value, function(pv, c){
+        $('#fProvince').value = pv || '';
+        $('#fCity').value = c || '';
+        $('#fRegion').value = regionText(pv, c);
+      });
+      break;
+
+    /* ---- 地区选择器内部 ---- */
+    case 'pick-prov':
+      pickProvince = el.dataset.v || '';
+      pickCity = '';
+      pickRegionPhase = 'city';
+      (function(){
+        var list = REGION_CITIES[pickProvince] || [];
+        /* 直辖市/只有一个城市时直接选中，减少一步 */
+        if(list.length === 1){ pickCity = list[0]; }
+        renderRegionPicker();
+      })();
+      break;
+    case 'pick-city-sel': pickCity = el.dataset.v || ''; renderRegionPicker(); break;
+    case 'pick-back': pickRegionPhase = 'province'; renderRegionPicker(); break;
+    case 'pick-region-ok':
+      (function(){
+        var pv = pickProvince, c = pickCity, cb = pickRegionCb;
+        closePickSheet();
+        if(typeof cb === 'function') cb(pv, c);
+      })();
+      break;
+
+    case 'close-pick-sheet':
+      closePickSheet();
+      break;
+
     case 'pane':
       (function(){
         var wasMetrics = (currentTab === 'metrics');
@@ -2968,9 +3771,11 @@ document.addEventListener('click', function(e){
 
     case 'del-weight':
       (function(){
-        if(!confirm('确定删除这条体重记录吗？')) return;
-        state.weights = state.weights.filter(function(w){ return w.id !== id; });
-        saveState(); render(); toast('已删除');
+        var wid = id;
+        confirmSheet('删除体重记录', '删除后无法恢复，确定删除这条体重记录吗？', '删除', function(){
+          state.weights = state.weights.filter(function(w){ return w.id !== wid; });
+          saveState(); render(); toast('已删除');
+        }, true);
       })();
       break;
 
@@ -2992,9 +3797,11 @@ document.addEventListener('click', function(e){
 
     case 'del-lab':
       (function(){
-        if(!confirm('确定删除这条血值记录吗？')) return;
-        state.labs = state.labs.filter(function(l){ return l.id !== id; });
-        saveState(); render(); toast('已删除');
+        var lid = id;
+        confirmSheet('删除血值记录', '删除后无法恢复，确定删除这条血值记录吗？', '删除', function(){
+          state.labs = state.labs.filter(function(l){ return l.id !== lid; });
+          saveState(); render(); toast('已删除');
+        }, true);
       })();
       break;
 
@@ -3025,9 +3832,17 @@ document.addEventListener('click', function(e){
 
     case 'del-exam':
       (function(){
-        if(!confirm('确定删除这条产检记录吗？')) return;
-        state.exams = state.exams.filter(function(x){ return x.id !== id; });
-        saveState(); closeSheet(); render(); toast('已删除');
+        var eid = id;
+        confirmSheet('删除产检记录',
+          '删除后无法恢复，这条记录的报告照片也会一并移除，确定吗？',
+          '删除',
+          function(){
+            state.exams = state.exams.filter(function(x){ return x.id !== eid; });
+            saveState(); render(); toast('已删除');
+          },
+          true,
+          /* 取消时回到刚才那条记录详情 */
+          function(){ setTimeout(function(){ openExamDetail(eid); }, 220); });
       })();
       break;
 
@@ -3085,21 +3900,81 @@ document.addEventListener('click', function(e){
       })();
       break;
 
-    case 'export-json': exportJson(); break;
+    case 'export-json': openExportChoice(); break;
+
+    case 'export-json-light':
+      closeSheet();
+      setTimeout(function(){ exportJson(false); }, 180);
+      break;
+
+    case 'export-json-full':
+      closeSheet();
+      /* 等弹层收起动画走完再干重活，否则关闭会卡在半路 */
+      setTimeout(function(){ exportJsonFull(); }, 180);
+      break;
+
     case 'export-csv':  exportCsv();  break;
 
     case 'import-json':
       $('#fileInput').click();
       break;
 
+    case 'import-ok':
+      doImport();
+      break;
+
     case 'clear-all':
-      if(!confirm('会删除所有血值和产检记录，且无法恢复。建议先导出备份，确定继续吗？')) return;
-      state.labs = [];
-      state.weights = [];
-      state.exams = [];
-      saveState();
+      confirmSheet('清空数据',
+        '会删除所有血值、体重、产检记录和报告照片，且无法恢复。建议先导出备份。',
+        '确认清空', function(){
+          state.labs = [];
+          state.weights = [];
+          state.exams = [];
+          saveState();
+          render();
+          toast('数据已清空');
+        }, true);
+      break;
+
+    case 'confirm-yes':
+      (function(){
+        var cb = confirmCb;
+        confirmCb = null;
+        confirmCancelCb = null;
+        closeSheet();
+        if(typeof cb === 'function') cb();
+      })();
+      break;
+
+    case 'birth-pane':
+      birthPane = el.dataset.pane || 'dad';
       render();
-      toast('数据已清空');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+
+    case 'toggle-dad':
+      (function(){
+        var key = el.dataset.id;
+        if(state.dadTasks[key]) delete state.dadTasks[key];
+        else state.dadTasks[key] = true;
+        saveState();
+        render();
+      })();
+      break;
+
+    case 'reset-dad':
+      openSheet(
+        '重置清单',
+        '<p style="font-size:14px;color:var(--ink2);line-height:1.7;margin:2px 0 0">确定清空全部勾选，重新开始吗？此操作不可恢复。</p>',
+        '<button class="btn btn-danger btn-block" data-act="sheet-submit">确定重置</button>'
+      );
+      sheetSubmit = function(){
+        state.dadTasks = {};
+        saveState();
+        closeSheet();
+        render();
+        toast('已重置');
+      };
       break;
 
     case 'load-demo':

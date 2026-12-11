@@ -31,6 +31,7 @@ Desktop.ini
 #浏览器缓存
 *.crdownload
 bak/
+.trae/
 .workbuddy/
 *.apk
 
@@ -42,3 +43,7 @@ apk-build/build/
 apk-build/dist/
 apk-build/gen/
 apk-build/obj/
+
+docs/   
+# APK v4 签名附属文件
+*.idsig
