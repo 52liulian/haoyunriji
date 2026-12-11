@@ -278,6 +278,10 @@ main{padding:0 16px}
 .opt-card.primary .dot{background:var(--brand)}
 .opt-card:disabled{opacity:.55;cursor:not-allowed}
 .opt-card:disabled:hover{border-color:var(--line);background:#fdfbfb}
+.opt-list{display:flex;flex-direction:column;gap:9px}
+.opt-info{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 12px}
+.opt-info b{font-size:15px;font-weight:600}
+.opt-info span{font-size:11.5px;color:var(--ink3)}
 
 .dot{
   width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;
@@ -327,7 +331,7 @@ main{padding:0 16px}
   content:'';position:absolute;left:5px;top:6px;bottom:8px;width:1.5px;
   background:linear-gradient(180deg,#f3dbe1,#efe8e9 60%,rgba(239,232,233,0));
 }
-.tl-item{position:relative;padding-bottom:18px}
+.tl-item{position:relative;padding-bottom:18px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tl-item:last-child{padding-bottom:2px}
 .tl-item::before{
   content:'';position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;
@@ -346,6 +350,63 @@ main{padding:0 16px}
 .tl-items{font-size:12.5px;color:var(--ink);margin-top:7px;line-height:1.75}
 .tl-items span{color:var(--ink2)}
 .tl-note{font-size:12.5px;color:var(--ink2);margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+
+/* 筛选 chip（横向滚动，窄屏不换行） */
+.tl-filter{display:flex;gap:8px;margin:2px 0 10px;overflow-x:auto;padding-bottom:2px}
+.tl-filter::-webkit-scrollbar{display:none}
+.tl-chip{
+  flex:none;display:inline-flex;align-items:center;gap:5px;
+  border:1px solid var(--line);background:#fdfbfb;color:var(--ink2);
+  border-radius:999px;padding:6px 13px;font-size:12.5px;font-family:inherit;
+  cursor:pointer;transition:background .12s,border-color .12s,color .12s;
+}
+.tl-chip:hover{border-color:#f0b3c0;color:var(--brand-dark)}
+.tl-chip.on{background:var(--brand-soft);border-color:#f0b3c0;color:var(--brand-dark);font-weight:600}
+.tl-chip i{font-style:normal;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.tl-chip.on i{color:var(--brand-dark);opacity:.72}
+
+/* 关键词搜索 */
+.tl-search-wrap{position:relative;margin-bottom:14px}
+.tl-search{
+  width:100%;border:1px solid var(--line);background:#fdfbfb;border-radius:13px;
+  padding:10px 38px 10px 34px;font-size:13.5px;color:var(--ink);font-family:inherit;
+  outline:none;transition:border-color .14s,background .14s;
+}
+.tl-search:focus{border-color:#f0b3c0;background:#fff}
+.tl-search::placeholder{color:var(--ink3)}
+.tl-search-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);display:flex;align-items:center;color:#c3b6bb;pointer-events:none}
+.tl-search-clear{
+  position:absolute;right:7px;top:50%;transform:translateY(-50%);
+  width:22px;height:22px;border:0;border-radius:50%;background:#f0e7e9;color:var(--ink2);
+  font-size:11px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.tl-search-clear:hover{background:#e8dadd;color:var(--brand-dark)}
+
+/* 月份分隔 */
+.tl-month{display:flex;align-items:baseline;justify-content:space-between;margin:18px 0 9px}
+.tl-month:first-child{margin-top:0}
+.tl-month b{font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.4px}
+.tl-month span{font-size:11px;color:var(--ink3)}
+.tl-hint{text-align:center;font-size:11px;color:var(--ink3);padding:16px 0 2px}
+
+/* 长按选中反馈 */
+.tl-item.pressing .tl-card{background:var(--brand-soft);border-color:#f0b3c0}
+
+/* 孕周卡片入口（首页 hero 底部） */
+.hero-card-btn{
+  position:relative;z-index:1;margin-top:12px;width:100%;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  border:0;border-radius:12px;padding:8px 0;cursor:pointer;font-family:inherit;
+  background:rgba(255,255,255,.66);color:#9c5a6c;
+  font-size:12.5px;font-weight:600;letter-spacing:.3px;
+  transition:background .12s;
+}
+.hero-card-btn:hover{background:rgba(255,255,255,.92)}
+.hero-card-btn:active{transform:scale(.99)}
+
+/* 孕周卡片预览：整张卡完整可见，不裁切 */
+.wc-preview{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#fdfbfb;margin-bottom:12px;display:flex;justify-content:center}
+.wc-preview img{display:block;width:auto;height:auto;max-width:100%;max-height:62vh}
 
 /* ===================== 底部导航 ===================== */
 .tabbar{
@@ -1049,6 +1110,7 @@ function viewHome(){
          +   '<div class="hero-meta">' + leftTxt + (edd ? ' · 预产期 ' + edd : '') + '</div>'
          +   '<div class="hero-bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>'
          +   '<div class="hero-foot"><span>已孕 ' + g.days + ' 天</span><span>' + Math.round(pct) + '%</span></div>'
+         +   '<button class="hero-card-btn" data-act="week-card">生成孕周卡片 ›</button>'
          + '</div>';
   }
 
@@ -1776,38 +1838,389 @@ function viewExams(){
 }
 
 /* ---------------- 时间线 ---------------- */
-function viewTimeline(){
-  var evs = allEvents();
-  var html = '<div class="sec-title"><h3>孕期时间线</h3>'
-           + '<span style="font-size:12px;color:var(--ink3)">共 ' + evs.length + ' 条</span></div>';
+var tlFilter = 'all';    /* all | lab | weight | exam —— 仅内存，不落库 */
+var tlQuery = '';
+
+/** 顶部计数文案：有筛选或关键词时说“筛出”，否则说“共” */
+function tlCountText(n){
+  return (tlFilter === 'all' && !tlQuery.trim()) ? ('共 ' + n + ' 条') : ('筛出 ' + n + ' 条');
+}
+
+/** 按类型与关键词过滤事件（关键词匹配医院、备注、指标名、数值） */
+function tlFiltered(evs){
+  var q = tlQuery.trim().toLowerCase();
+  return evs.filter(function(ev){
+    if(tlFilter !== 'all' && ev.kind !== tlFilter) return false;
+    if(!q) return true;
+    return String(ev.text || '').toLowerCase().indexOf(q) >= 0;
+  });
+}
+
+function tlItemHtml(ev){
+  var cls = ev.kind === 'lab' ? 'mint'
+          : ev.kind === 'weight' ? 'amber'
+          : (ev.badgeCls === 'warn' ? 'amber' : '');
+  return '<div class="tl-item ' + cls + '" data-kind="' + ev.kind + '" data-id="' + esc(ev.id) + '">'
+       +   '<div class="tl-date">' + fmtCN(ev.date) + ' · ' + fmtWeek(gestAge(ev.date)) + '</div>'
+       +   '<div class="tl-card">'
+       +     '<div class="tl-head"><b>' + esc(ev.title) + '</b>'
+       +       (ev.badge ? '<span class="badge ' + ev.badgeCls + '">' + esc(ev.badge) + '</span>' : '')
+       +     '</div>'
+       +     '<div class="tl-meta">' + esc(ev.summary) + '</div>'
+       +     (ev.detail ? '<div class="tl-items">' + ev.detail + '</div>' : '')
+       +     (ev.note ? '<div class="tl-note">' + esc(ev.note) + '</div>' : '')
+       +   '</div>'
+       + '</div>';
+}
+
+/** 列表主体：按月分组。筛选与搜索只重绘这一块，输入框不丢焦点 */
+function tlListHtml(){
+  var all = allEvents();
+  var evs = tlFiltered(all);
 
   if(!evs.length){
-    return html + '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         + '<p>时间线还是空的<br>记录血值或产检后会自动排进来</p>'
-         + '<button class="btn btn-ghost" data-act="add-lab">记录血值</button>'
+    if(!all.length){
+      return '<div class="card"><div class="empty"><div class="ico">◌</div>'
+           + '<p>时间线还是空的<br>记录血值或产检后会自动排进来</p>'
+           + '<button class="btn btn-ghost" data-act="add-lab">记录血值</button>'
+           + '</div></div>';
+    }
+    return '<div class="card"><div class="empty"><div class="ico">◌</div>'
+         + '<p>没有符合条件的记录<br>换个关键词，或切回「全部」</p>'
          + '</div></div>';
   }
 
-  html += '<div class="tl">';
+  /* 倒序事件流里同月记录是连续的，一趟即可分组 */
+  var groups = [], cur = null;
   evs.forEach(function(ev){
-    var cls = ev.kind === 'lab' ? 'mint'
-            : ev.kind === 'weight' ? 'amber'
-            : (ev.badgeCls === 'warn' ? 'amber' : '');
-    html += '<div class="tl-item ' + cls + '">'
-         +   '<div class="tl-date">' + fmtCN(ev.date) + ' · ' + fmtWeek(gestAge(ev.date)) + '</div>'
-         +   '<div class="tl-card">'
-         +     '<div class="tl-head"><b>' + esc(ev.title) + '</b>'
-         +       (ev.badge ? '<span class="badge ' + ev.badgeCls + '">' + esc(ev.badge) + '</span>' : '')
-         +     '</div>'
-         +     '<div class="tl-meta">' + esc(ev.summary) + '</div>'
-         +     (ev.detail ? '<div class="tl-items">' + ev.detail + '</div>' : '')
-         +     (ev.note ? '<div class="tl-note">' + esc(ev.note) + '</div>' : '')
-         +   '</div>'
-         + '</div>';
+    var mk = String(ev.date).slice(0, 7);
+    if(!cur || cur.key !== mk){ cur = { key: mk, items: [] }; groups.push(cur); }
+    cur.items.push(ev);
+  });
+
+  var html = '';
+  groups.forEach(function(g){
+    var p = g.key.split('-');
+    html += '<div class="tl-month"><b>' + p[0] + ' 年 ' + (+p[1]) + ' 月</b>'
+         +  '<span>' + g.items.length + ' 条</span></div>'
+         +  '<div class="tl">' + g.items.map(tlItemHtml).join('') + '</div>';
+  });
+  html += '<div class="tl-hint">长按任意记录，可编辑、删除或按这天再记一条</div>';
+  return html;
+}
+
+/** 重绘列表与计数（用于筛选、搜索、清空关键词） */
+function renderTlList(){
+  var box = $('#tlList');
+  if(box) box.innerHTML = tlListHtml();
+  var cnt = $('#tlCount');
+  if(cnt) cnt.textContent = tlCountText(tlFiltered(allEvents()).length);
+}
+
+function viewTimeline(){
+  var evs = allEvents();
+  var counts = { all: evs.length, lab: 0, weight: 0, exam: 0 };
+  evs.forEach(function(ev){ counts[ev.kind] = (counts[ev.kind] || 0) + 1; });
+
+  var html = '<div class="sec-title"><h3>孕期时间线</h3>'
+           + '<span id="tlCount" style="font-size:12px;color:var(--ink3)">'
+           + tlCountText(tlFiltered(evs).length) + '</span></div>';
+
+  if(!evs.length) return html + tlListHtml();
+
+  var chips = [['all','全部'], ['lab','血值'], ['weight','体重'], ['exam','产检']];
+  html += '<div class="tl-filter">';
+  chips.forEach(function(c){
+    html += '<button class="tl-chip' + (tlFilter === c[0] ? ' on' : '') + '"'
+          + ' data-act="tl-filter" data-v="' + c[0] + '">' + c[1]
+          + '<i>' + (counts[c[0]] || 0) + '</i></button>';
   });
   html += '</div>';
 
+  html += '<div class="tl-search-wrap">'
+       +   '<span class="tl-search-ico">'
+       +     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"></circle><path d="M20 20l-4.6-4.6"></path></svg>'
+       +   '</span>'
+       +   '<input class="tl-search" id="tlSearch" type="text" inputmode="search"'
+       +     ' autocomplete="off" placeholder="搜索医院、备注、指标名" value="' + esc(tlQuery) + '">'
+       +   (tlQuery ? '<button class="tl-search-clear" data-act="tl-clear" aria-label="清空关键词">✕</button>' : '')
+       + '</div>';
+
+  html += '<div id="tlList">' + tlListHtml() + '</div>';
   return html;
+}
+
+/* ---------------- 长按：记录快捷操作 ---------------- */
+function findRecord(kind, id){
+  var arr = kind === 'lab' ? state.labs : kind === 'weight' ? state.weights : state.exams;
+  for(var i = 0; i < arr.length; i++){ if(arr[i].id === id) return arr[i]; }
+  return null;
+}
+
+function openTlActions(kind, id){
+  var rec = findRecord(kind, id);
+  if(!rec) return;
+
+  var label = kind === 'lab' ? '血值记录' : kind === 'weight' ? '体重记录' : typeLabel(rec.type);
+  var kindLabel = kind === 'lab' ? '血值' : kind === 'weight' ? '体重' : '产检';
+
+  var body = '<div class="opt-info"><b>' + esc(label) + '</b>'
+           +   '<span>' + esc(fmtCN(rec.date)) + ' · ' + esc(fmtWeek(gestAge(rec.date))) + '</span>'
+           + '</div>'
+           + '<div class="opt-list">'
+           +   '<button class="opt-card" data-act="tl-edit" data-kind="' + kind + '" data-id="' + esc(id) + '">'
+           +     '<span class="dot"></span><span class="opt-main"><b>编辑这条记录</b>'
+           +       '<span class="opt-sub">修改日期、数值、备注' + (kind === 'exam' ? '与照片' : '') + '</span></span>'
+           +     '<span class="opt-go">›</span>'
+           +   '</button>'
+           +   '<button class="opt-card" data-act="tl-dup" data-kind="' + kind + '" data-id="' + esc(id) + '">'
+           +     '<span class="dot mint"></span><span class="opt-main"><b>按这天再记一条</b>'
+           +       '<span class="opt-sub">沿用 ' + esc(fmtCN(rec.date)) + ' 作为日期，内容留空重填</span></span>'
+           +     '<span class="opt-go">›</span>'
+           +   '</button>'
+           +   '<button class="opt-card" data-act="tl-del" data-kind="' + kind + '" data-id="' + esc(id) + '">'
+           +     '<span class="dot" style="background:var(--danger)"></span><span class="opt-main"><b>删除这条' + kindLabel + '记录</b>'
+           +       '<span class="opt-sub">删除后无法恢复' + (kind === 'exam' ? '，报告照片一并移除' : '') + '</span></span>'
+           +     '<span class="opt-go">›</span>'
+           +   '</button>'
+           + '</div>';
+
+  openSheet('记录操作', body,
+    '<button class="btn btn-ghost btn-block" data-act="close-sheet">取消</button>');
+}
+
+/** 从长按面板进入表单：asCopy=true 时按原日期新建一条 */
+function openRecordForm(kind, id, asCopy){
+  var rec = findRecord(kind, id);
+  if(!rec) return;
+  closeSheet();
+  setTimeout(function(){
+    if(kind === 'lab')          asCopy ? openLabForm(null, rec.date)    : openLabForm(rec);
+    else if(kind === 'weight')  asCopy ? openWeightForm(null, rec.date) : openWeightForm(rec);
+    else                        asCopy ? openExamForm(null, rec.type, rec.date) : openExamForm(rec, null);
+  }, 140);
+}
+
+/* ---------------- 孕周卡片（Canvas 生成图片） ---------------- */
+var weekCardData = null;
+
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+var CARD_FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif';
+
+/**
+ * 画一张 720×960 的孕周卡片。
+ * 只画事实（孕周、剩余天数、预产期、进度），不给任何医学判断。
+ */
+function drawWeekCard(g){
+  var W = 720, H = 960;
+  var cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  var ctx = cv.getContext('2d');
+
+  /* 背景：与首页 hero 同一套渐变 */
+  var bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#ffdfe7');
+  bg.addColorStop(0.56, '#fff3e9');
+  bg.addColorStop(1, '#e9f6f0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  /* 两枚柔光圆 */
+  ctx.fillStyle = 'rgba(255,255,255,.32)';
+  ctx.beginPath(); ctx.arc(700, -30, 180, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.24)';
+  ctx.beginPath(); ctx.arc(40, 940, 170, 0, Math.PI * 2); ctx.fill();
+
+  /* 白色内卡 */
+  ctx.fillStyle = 'rgba(255,255,255,.80)';
+  roundRect(ctx, 48, 48, W - 96, H - 96, 44);
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+
+  /* 顶部品牌 */
+  var lg = ctx.createLinearGradient(94, 96, 150, 152);
+  lg.addColorStop(0, '#f3a0b1');
+  lg.addColorStop(1, '#e8899b');
+  ctx.fillStyle = lg;
+  roundRect(ctx, 94, 92, 56, 56, 17);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 26px ' + CARD_FONT;
+  ctx.textBaseline = 'middle';
+  ctx.fillText('孕', 122, 121);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#3e323a';
+  ctx.font = '600 24px ' + CARD_FONT;
+  ctx.fillText('好孕日记', 166, 112);
+  ctx.fillStyle = '#b3a3a9';
+  ctx.font = '500 13px ' + CARD_FONT;
+  ctx.fillText('HAOYUN  JOURNAL', 167, 138);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#a58d93';
+  ctx.font = '500 15px ' + CARD_FONT;
+  ctx.fillText(todayStr(), 626, 121);
+
+  /* 孕周主体 */
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#3e323a';
+  ctx.font = '700 176px ' + CARD_FONT;
+  var wkTxt = String(g.w);
+  ctx.fillText(wkTxt, 340, 300);
+  var wkWidth = ctx.measureText(wkTxt).width;
+  ctx.fillStyle = '#8b7278';
+  ctx.font = '600 34px ' + CARD_FONT;
+  ctx.fillText('周', 340 + wkWidth / 2 + 30, 336);
+
+  ctx.fillStyle = '#9c5a6c';
+  ctx.font = '600 28px ' + CARD_FONT;
+  ctx.fillText(g.d ? '+ ' + g.d + ' 天' : '满 ' + g.w + ' 周', 360, 402);
+
+  /* 分隔线 */
+  ctx.strokeStyle = 'rgba(62,50,58,.10)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(140, 442); ctx.lineTo(580, 442); ctx.stroke();
+
+  /* 预产期倒数 */
+  var edd = getEdd();
+  var left = edd ? Math.round((d2n(edd) - d2n(todayStr())) / DAY) : null;
+  ctx.fillStyle = '#8b7278';
+  ctx.font = '500 21px ' + CARD_FONT;
+  ctx.fillText(left === null ? '预产期'
+             : left > 0 ? '距离预产期'
+             : left === 0 ? '预产期'
+             : '预产期状态', 360, 482);
+
+  if(left === null){
+    ctx.fillStyle = '#3e323a';
+    ctx.font = '600 40px ' + CARD_FONT;
+    ctx.fillText('未设置', 360, 542);
+  }else if(left > 0){
+    ctx.fillStyle = '#cf6c81';
+    ctx.font = '700 74px ' + CARD_FONT;
+    ctx.fillText(String(left), 336, 542);
+    var lw = ctx.measureText(String(left)).width;
+    ctx.fillStyle = '#9c5a6c';
+    ctx.font = '600 26px ' + CARD_FONT;
+    ctx.fillText('天', 336 + lw / 2 + 26, 550);
+  }else if(left === 0){
+    ctx.fillStyle = '#cf6c81';
+    ctx.font = '700 52px ' + CARD_FONT;
+    ctx.fillText('今天就是预产期', 360, 542);
+  }else{
+    ctx.fillStyle = '#cf6c81';
+    ctx.font = '700 52px ' + CARD_FONT;
+    ctx.fillText('已超过预产期 ' + (-left) + ' 天', 360, 542);
+  }
+
+  ctx.fillStyle = '#a58d93';
+  ctx.font = '500 19px ' + CARD_FONT;
+  ctx.fillText(edd ? ('预产期 ' + edd) : '在档案里填写末次月经即可自动计算', 360, 592);
+
+  /* 进度条 */
+  var pct = clamp(g.days / 280, 0, 1);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#b3a3a9';
+  ctx.font = '500 17px ' + CARD_FONT;
+  ctx.fillText('孕期进度', 140, 648);
+  ctx.textAlign = 'right';
+  ctx.fillText(Math.round(pct * 100) + '%', 580, 648);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(62,50,58,.09)';
+  roundRect(ctx, 140, 668, 440, 14, 7);
+  ctx.fill();
+  if(pct > 0){
+    var pg = ctx.createLinearGradient(140, 0, 580, 0);
+    pg.addColorStop(0, '#f3a0b1');
+    pg.addColorStop(0.55, '#e8899b');
+    pg.addColorStop(1, '#eaa96c');
+    ctx.fillStyle = pg;
+    roundRect(ctx, 140, 668, Math.max(14, 440 * pct), 14, 7);
+    ctx.fill();
+  }
+
+  /* 阶段胶囊 */
+  var stage = stageOf(g.days);
+  ctx.font = '600 20px ' + CARD_FONT;
+  var sw = ctx.measureText(stage.name).width;
+  ctx.fillStyle = 'rgba(232,137,155,.16)';
+  roundRect(ctx, 360 - sw / 2 - 18, 722, sw + 36, 42, 21);
+  ctx.fill();
+  ctx.fillStyle = '#b3607a';
+  ctx.textAlign = 'center';
+  ctx.fillText(stage.name, 360, 744);
+
+  /* 底部 */
+  var name = (state.profile.name || '').trim();
+  if(name){
+    ctx.fillStyle = '#3e323a';
+    ctx.font = '600 24px ' + CARD_FONT;
+    ctx.fillText(name, 360, 800);
+  }
+  ctx.fillStyle = '#a58d93';
+  ctx.font = '500 17px ' + CARD_FONT;
+  ctx.fillText('已孕 ' + g.days + ' 天', 360, name ? 834 : 806);
+
+  ctx.fillStyle = '#c0aeb4';
+  ctx.font = '500 14px ' + CARD_FONT;
+  ctx.fillText('好孕日记 · 陪伴每一周', 360, 878);
+
+  return cv.toDataURL('image/png');
+}
+
+function openWeekCard(){
+  var g = gestAge(todayStr());
+  if(!g){ toast('先在档案里填写末次月经'); return; }
+  weekCardData = drawWeekCard(g);
+
+  openSheet('孕周卡片',
+    '<div class="wc-preview"><img src="' + weekCardData + '" alt="孕周卡片"></div>'
+    + '<p class="hint" style="text-align:center">保存成 PNG 图片，可发家人群或朋友圈</p>',
+    '<div style="display:flex;gap:10px">'
+    + '<button class="btn btn-ghost" style="flex:1" data-act="close-sheet">取消</button>'
+    + '<button class="btn btn-primary" style="flex:1" data-act="week-card-save">保存图片</button>'
+    + '</div>');
+}
+
+/** 图片另存：Android 走原生「另存为」，浏览器走 a[download] */
+function saveImage(filename, dataUrl){
+  var b64 = String(dataUrl || '').split(',')[1] || '';
+  if(!b64){ toast('图片生成失败'); return; }
+
+  if(window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function'){
+    try{
+      window.__onNativeSaveDone = function(ok){
+        toast(ok ? ('已保存：' + filename) : '保存已取消');
+        window.__onNativeSaveDone = null;
+      };
+      window.AndroidBridge.saveFile(filename, b64, 'image/png');
+      return;
+    }catch(e){ /* 桥失败退回浏览器下载 */ }
+  }
+
+  var a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast('图片已导出');
 }
 
 /* ---------------- 设置 ---------------- */
@@ -1888,6 +2301,7 @@ function allEvents(){
     if(num(l.prog)) sum.push('孕酮 ' + num(l.prog) + ' ng/mL');
     out.push({
       kind: 'lab',
+      id: l.id,
       date: l.date,
       created: l.created || 0,
       title: '血值检查',
@@ -1895,7 +2309,9 @@ function allEvents(){
       detail: '',
       note: l.note || '',
       badge: '',
-      badgeCls: ''
+      badgeCls: '',
+      /* 搜索用纯文本（不含 HTML 标签，避免匹配到转义实体） */
+      text: ['血值', 'hcg', '孕酮', l.hcg, l.prog, l.note].join(' ')
     });
   });
 
@@ -1906,6 +2322,7 @@ function allEvents(){
     });
     out.push({
       kind: 'exam',
+      id: e.id,
       date: e.date,
       created: e.created || 0,
       title: typeLabel(e.type),
@@ -1915,7 +2332,10 @@ function allEvents(){
       detail: parts.length ? parts.map(function(t){ return '<div>' + t + '</div>'; }).join('') : '',
       note: e.note || '',
       badge: e.result === 'ok' ? '正常' : e.result === 'warn' ? '需复查' : e.result === 'bad' ? '异常' : '',
-      badgeCls: e.result === 'ok' ? 'ok' : e.result === 'warn' ? 'warn' : 'bad'
+      badgeCls: e.result === 'ok' ? 'ok' : e.result === 'warn' ? 'warn' : 'bad',
+      text: [typeLabel(e.type), e.hospital, e.note]
+            .concat((e.items || []).map(function(it){ return it.n + ' ' + it.v + ' ' + (it.u || ''); }))
+            .join(' ')
     });
   });
 
@@ -1924,6 +2344,7 @@ function allEvents(){
     var gain = preW ? num(w.kg) - preW : null;
     out.push({
       kind: 'weight',
+      id: w.id,
       date: w.date,
       created: w.created || 0,
       title: '体重记录',
@@ -1932,7 +2353,8 @@ function allEvents(){
       detail: '',
       note: w.note || '',
       badge: '',
-      badgeCls: ''
+      badgeCls: '',
+      text: ['体重', w.kg, w.note].join(' ')
     });
   });
 
@@ -2909,9 +3331,9 @@ function openProfileForm(){
 /* ==================================================================
    10. 表单：血值记录
    ================================================================== */
-function openLabForm(lab){
+function openLabForm(lab, presetDate){
   var isEdit = !!lab;
-  var d = lab ? lab : { date: todayStr(), hcg:'', prog:'', note:'' };
+  var d = lab ? lab : { date: presetDate || todayStr(), hcg:'', prog:'', note:'' };
 
   var body = ''
     + '<div class="field"><label class="req">抽血日期</label>'
@@ -2963,9 +3385,9 @@ function openLabForm(lab){
 /* ==================================================================
    10.5 表单：体重记录
    ================================================================== */
-function openWeightForm(w){
+function openWeightForm(w, presetDate){
   var isEdit = !!w;
-  var d = w || { date: todayStr(), kg:'', note:'' };
+  var d = w || { date: presetDate || todayStr(), kg:'', note:'' };
   var st = weightStats();
 
   var hint = '';
@@ -3033,10 +3455,10 @@ function itemRowHtml(it){
        + '</div>';
 }
 
-function openExamForm(exam, presetType){
+function openExamForm(exam, presetType, presetDate){
   var isEdit = !!exam;
   var type = exam ? exam.type : (presetType || 'us1');
-  var d = exam || { date: todayStr(), hospital:'', result:'ok', items:[], note:'' };
+  var d = exam || { date: presetDate || todayStr(), hospital:'', result:'ok', items:[], note:'' };
 
   /* 本次编辑的照片列表（编辑时载入原图） */
   tempImages = (isEdit && Array.isArray(d.images)) ? d.images.slice() : [];
@@ -3593,6 +4015,85 @@ function demoApply(){
 /* ==================================================================
    14. 事件委托
    ================================================================== */
+/* ---- 时间线：关键词输入（只重绘列表，输入框不丢焦点） ---- */
+document.addEventListener('input', function(e){
+  if(!e.target || e.target.id !== 'tlSearch') return;
+  tlQuery = e.target.value;
+  var box = $('#tlList');
+  if(box) box.innerHTML = tlListHtml();
+  var cnt = $('#tlCount');
+  if(cnt) cnt.textContent = tlCountText(tlFiltered(allEvents()).length);
+
+  var wrap = e.target.parentNode;
+  if(!wrap) return;
+  var clearBtn = $('.tl-search-clear', wrap);
+  if(tlQuery && !clearBtn){
+    var b = document.createElement('button');
+    b.className = 'tl-search-clear';
+    b.setAttribute('data-act', 'tl-clear');
+    b.setAttribute('aria-label', '清空关键词');
+    b.textContent = '✕';
+    wrap.appendChild(b);
+  }else if(!tlQuery && clearBtn){
+    clearBtn.remove();
+  }
+});
+
+/* ---- 时间线：长按记录弹出快捷操作 ---- */
+/* 触屏与鼠标统一走这一套；按住 460ms 触发，位移超过 9px 或滚动即取消 */
+var lpTimer = null, lpFrom = null, lpNode = null, lpTouchAt = 0;
+
+function lpStart(node, x, y){
+  var el = (node && node.closest) ? node.closest('.tl-item[data-kind]') : null;
+  if(!el) return;
+  lpCancel();
+  lpNode = el;
+  lpFrom = { x: x, y: y };
+  el.classList.add('pressing');
+  lpTimer = setTimeout(function(){
+    var kind = el.dataset.kind, id = el.dataset.id;
+    lpTimer = null; lpFrom = null; lpNode = null;
+    el.classList.remove('pressing');
+    if(navigator.vibrate){ try{ navigator.vibrate(14); }catch(err){} }
+    openTlActions(kind, id);
+  }, 460);
+}
+function lpMove(x, y){
+  if(!lpFrom) return;
+  if(Math.abs(x - lpFrom.x) > 9 || Math.abs(y - lpFrom.y) > 9) lpCancel();
+}
+function lpCancel(){
+  if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
+  if(lpNode){ lpNode.classList.remove('pressing'); lpNode = null; }
+  lpFrom = null;
+}
+
+document.addEventListener('touchstart', function(e){
+  lpTouchAt = Date.now();
+  var t = e.touches && e.touches[0];
+  if(t) lpStart(e.target, t.clientX, t.clientY);
+}, { passive: true });
+document.addEventListener('touchmove', function(e){
+  var t = e.touches && e.touches[0];
+  if(t) lpMove(t.clientX, t.clientY);
+}, { passive: true });
+document.addEventListener('touchend', lpCancel, { passive: true });
+document.addEventListener('touchcancel', lpCancel, { passive: true });
+
+document.addEventListener('mousedown', function(e){
+  if(e.button !== 0) return;
+  if(Date.now() - lpTouchAt < 900) return;   /* 触屏后浏览器补发的鼠标事件，忽略 */
+  lpStart(e.target, e.clientX, e.clientY);
+});
+document.addEventListener('mousemove', function(e){ lpMove(e.clientX, e.clientY); });
+document.addEventListener('mouseup', lpCancel);
+window.addEventListener('scroll', lpCancel, true);
+
+/* 长按记录时不弹系统菜单 */
+document.addEventListener('contextmenu', function(e){
+  if(e.target && e.target.closest && e.target.closest('.tl-item[data-kind]')) e.preventDefault();
+});
+
 document.addEventListener('click', function(e){
   var el = e.target.closest('[data-act]');
   if(!el) return;
@@ -3604,6 +4105,69 @@ document.addEventListener('click', function(e){
       currentTab = el.dataset.tab;
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+
+    /* ---- 时间线：筛选 / 清空关键词 ---- */
+    case 'tl-filter':
+      tlFilter = el.dataset.v || 'all';
+      (function(){
+        /* 只切 chip 的选中态与列表，避免整页重绘把搜索框内容丢焦点 */
+        $$('.tl-chip').forEach(function(b){
+          b.classList.toggle('on', b.dataset.v === tlFilter);
+        });
+        renderTlList();
+      })();
+      break;
+    case 'tl-clear':
+      tlQuery = '';
+      (function(){
+        var inp = $('#tlSearch');
+        if(inp) inp.value = '';
+        var wrap = $('.tl-search-wrap');
+        if(wrap){ var c = $('.tl-search-clear', wrap); if(c) c.remove(); }
+        var box = $('#tlList');
+        if(box) box.innerHTML = tlListHtml();
+        var cnt = $('#tlCount');
+        if(cnt) cnt.textContent = tlCountText(tlFiltered(allEvents()).length);
+        if(inp) inp.focus();
+      })();
+      break;
+
+    /* ---- 长按记录弹出的快捷操作 ---- */
+    case 'tl-edit':
+      openRecordForm(el.dataset.kind, el.dataset.id, false);
+      break;
+    case 'tl-dup':
+      openRecordForm(el.dataset.kind, el.dataset.id, true);
+      break;
+    case 'tl-del':
+      (function(){
+        var kind = el.dataset.kind, rid = el.dataset.id;
+        var label = kind === 'lab' ? '血值记录' : kind === 'weight' ? '体重记录' : '产检记录';
+        confirmSheet('删除' + label,
+          '删除后无法恢复' + (kind === 'exam' ? '，这条记录的报告照片也会一并移除' : '') + '，确定吗？',
+          '删除',
+          function(){
+            if(kind === 'lab')         state.labs    = state.labs.filter(function(x){ return x.id !== rid; });
+            else if(kind === 'weight') state.weights = state.weights.filter(function(x){ return x.id !== rid; });
+            else                       state.exams   = state.exams.filter(function(x){ return x.id !== rid; });
+            saveState(); render(); toast('已删除');
+          }, true);
+      })();
+      break;
+
+    /* ---- 孕周卡片 ---- */
+    case 'week-card':
+      openWeekCard();
+      break;
+    case 'week-card-save':
+      (function(){
+        if(!weekCardData){ toast('卡片还没生成'); return; }
+        var g = gestAge(todayStr());
+        var name = '好孕周卡-第' + (g ? g.w : '') + '周-' + todayStr() + '.png';
+        closeSheet();
+        setTimeout(function(){ saveImage(name, weekCardData); }, 160);
+      })();
       break;
 
     case 'close-sheet':
