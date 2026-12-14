@@ -44,6 +44,7 @@ apk-build/dist/
 apk-build/gen/
 apk-build/obj/
 
+preview/
 docs/   
 # APK v4 签名附属文件
 *.idsig
