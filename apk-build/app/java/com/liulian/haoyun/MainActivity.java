@@ -13,6 +13,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -20,6 +22,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -32,6 +35,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -104,8 +109,18 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setTextZoom(100);                    // 固定字号，避免系统缩放打乱布局
 
-        // 所有链接都在本 WebView 内打开，不跳外部浏览器
-        webView.setWebViewClient(new WebViewClient());
+        // 页面链接都在本 WebView 内打开；tel: / sms: / mailto: 交给系统处理（医院信息卡的拨号）
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return openExternalScheme(url);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return openExternalScheme(request == null ? null : request.getUrl().toString());
+            }
+        });
 
         // 文件选择器 + JS 弹窗支持
         webView.setWebChromeClient(new ChromeClient());
@@ -123,6 +138,37 @@ public class MainActivity extends Activity {
 
         // 启动时申请相册读取权限（小米等国产 ROM 对侧载应用默认不授权）
         requestReadPermission();
+    }
+
+    /**
+     * 把 tel: / sms: / mailto: 等系统协议交给系统应用处理。
+     * tel: 使用 ACTION_DIAL，只打开拨号盘、不直接拨出，也不需要任何权限。
+     *
+     * @param url WebView 即将加载的地址
+     * @return true 表示已转交系统，WebView 不再尝试加载
+     */
+    private boolean openExternalScheme(String url) {
+        if (url == null || url.isEmpty()) {
+            return false;
+        }
+        String lower = url.toLowerCase();
+        if (lower.startsWith("tel:") || lower.startsWith("sms:") || lower.startsWith("smsto:")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(url)));
+            } catch (Exception ignored) {
+                /* 设备没有拨号组件时静默失败，页面上的号码仍可长按复制 */
+            }
+            return true;
+        }
+        if (lower.startsWith("mailto:")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ignored) {
+                /* 没有邮件客户端时忽略 */
+            }
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -180,7 +226,7 @@ public class MainActivity extends Activity {
                     + "created INTEGER)");
             db.execSQL("CREATE TABLE IF NOT EXISTS exams ("
                     + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, type TEXT, hospital TEXT, "
-                    + "result TEXT, note TEXT, created INTEGER)");
+                    + "result TEXT, fee TEXT, feeType TEXT, note TEXT, created INTEGER)");
             db.execSQL("CREATE TABLE IF NOT EXISTS exam_items ("
                     + "exam_id TEXT, seq INTEGER, n TEXT, v TEXT, u TEXT, "
                     + "PRIMARY KEY(exam_id, seq))");
@@ -189,10 +235,19 @@ public class MainActivity extends Activity {
                     + "PRIMARY KEY(exam_id, seq))");
             /* 杂项键值：爸爸行动清单勾选、出生办理指南选择等零散状态，值为 JSON 片段 */
             db.execSQL("CREATE TABLE IF NOT EXISTS misc (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+            /* 高频流水：身体感受等，按条增量读写，不参与整份 state 重写 */
+            db.execSQL("CREATE TABLE IF NOT EXISTS logs ("
+                    + "id TEXT PRIMARY KEY, kind TEXT NOT NULL, date TEXT NOT NULL, "
+                    + "minute INTEGER NOT NULL DEFAULT 0, payload TEXT NOT NULL DEFAULT '{}', "
+                    + "created INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_logs_kind_date ON logs(kind, date)");
 
             /* v1.4.0 起 profile 多了省市两列：老库 CREATE IF NOT EXISTS 不会补列，需显式补 */
             ensureColumn(db, "profile", "province", "TEXT");
             ensureColumn(db, "profile", "city", "TEXT");
+            /* v1.5.1 起 exams 多了费用两列：金额与自费/医保标记 */
+            ensureColumn(db, "exams", "fee", "TEXT");
+            ensureColumn(db, "exams", "feeType", "TEXT");
             return db;
         }
 
@@ -396,6 +451,162 @@ public class MainActivity extends Activity {
             }
         }
 
+        /**
+         * 批量导出报告照片到系统相册（MediaStore）。
+         * Android 10（Q）及以上用 RELATIVE_PATH + IS_PENDING，不需要存储权限；
+         * 更低版本靠 DISPLAY_NAME 直插，依赖清单里已有的 WRITE_EXTERNAL_STORAGE。
+         * 相册里同名文件直接跳过，重复点不会出重复照片。
+         *
+         * @return JSON：{"total":待导出,"ok":成功,"skip":已存在,"fail":失败}
+         */
+        @JavascriptInterface
+        public String exportPhotos() {
+            int total = 0, ok = 0, skip = 0, fail = 0;
+            SQLiteDatabase db = null;
+            Cursor c = null;
+            try {
+                db = openDb();
+                List<String> names = new ArrayList<>();
+                c = db.rawQuery("SELECT DISTINCT data FROM exam_images WHERE data IS NOT NULL AND data <> ''", null);
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        String n = c.getString(0);
+                        /* 旧库里直接存 dataURL 的行没有对应文件，跳过 */
+                        if (n != null && !n.isEmpty() && !n.startsWith("data:") && isPlainName(n)) {
+                            names.add(n);
+                        }
+                    }
+                }
+                File dir = getPhotosDir();
+                for (String n : names) {
+                    File f = new File(dir, n);
+                    if (!f.exists()) {
+                        continue;
+                    }
+                    total++;
+                    if (alreadyInGallery(n)) {
+                        skip++;
+                        continue;
+                    }
+                    if (saveToGallery(f)) {
+                        ok++;
+                    } else {
+                        fail++;
+                    }
+                }
+            } catch (Exception e) {
+                fail++;
+            } finally {
+                if (c != null) {
+                    c.close();
+                }
+                if (db != null) {
+                    db.close();
+                }
+            }
+            return "{\"total\":" + total + ",\"ok\":" + ok
+                    + ",\"skip\":" + skip + ",\"fail\":" + fail + "}";
+        }
+
+        /** 相册里是否已有同名文件（按 DISPLAY_NAME 判断，避免重复导出） */
+        private boolean alreadyInGallery(String displayName) {
+            Cursor c = null;
+            try {
+                c = getContentResolver().query(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        new String[]{MediaStore.MediaColumns._ID},
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=?",
+                        new String[]{displayName}, null);
+                return c != null && c.moveToFirst();
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (c != null) {
+                    c.close();
+                }
+            }
+        }
+
+        /** 单张照片写入系统相册；成功返回 true */
+        private boolean saveToGallery(File src) {
+            OutputStream os = null;
+            FileInputStream fis = null;
+            Uri uri = null;
+            try {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, src.getName());
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                boolean pending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+                if (pending) {
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                            Environment.DIRECTORY_PICTURES + "/好孕日记");
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                }
+                uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) {
+                    return false;
+                }
+                os = getContentResolver().openOutputStream(uri);
+                if (os == null) {
+                    return false;
+                }
+                fis = new FileInputStream(src);
+                byte[] buf = new byte[8192];
+                int len;
+                while ((len = fis.read(buf)) > 0) {
+                    os.write(buf, 0, len);
+                }
+                os.flush();
+                if (pending) {
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(uri, done, null, null);
+                }
+                return true;
+            } catch (Exception e) {
+                /* 失败时清掉占位记录，避免相册里出现打不开的图 */
+                if (uri != null) {
+                    try {
+                        getContentResolver().delete(uri, null, null);
+                    } catch (Exception ignored) {
+                    }
+                }
+                return false;
+            } finally {
+                try {
+                    if (fis != null) {
+                        fis.close();
+                    }
+                } catch (Exception ignored) {
+                }
+                try {
+                    if (os != null) {
+                        os.close();
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        /**
+         * 调整页面字号：页面把三档换算成百分比传进来，原生用 textZoom 统一缩放。
+         * 只影响文字大小，不改变布局逻辑；越界值收敛到 85%–130%。
+         *
+         * @param percent 缩放百分比，如 92 / 100 / 112
+         */
+        @JavascriptInterface
+        public void setTextZoom(final int percent) {
+            final int p = Math.max(85, Math.min(130, percent));
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (webView != null) {
+                        webView.getSettings().setTextZoom(p);
+                    }
+                }
+            });
+        }
+
         /** 读取全部数据组装为 JSON；首次升级迁移旧 kv 数据；完全无数据返回空串 */
         @JavascriptInterface
         public String load() {
@@ -437,6 +648,159 @@ public class MainActivity extends Activity {
                 if (db != null) {
                     db.close();
                 }
+            }
+        }
+
+        /* ==================== 高频流水：logs 增量接口 ==================== */
+
+        /**
+         * 追加一条流水（身体感受等）。
+         * 同 id 重复提交按覆盖处理，页面重试不会产生重复行。
+         *
+         * @param json 单条记录 {id,kind,date,minute,payload,created}
+         * @return 写入成功返回 true
+         */
+        @JavascriptInterface
+        public boolean appendLog(String json) {
+            return writeLog(json);
+        }
+
+        /**
+         * 按 id 覆盖一条流水；记录不存在时插入。
+         * 用于编辑已有记录。
+         *
+         * @param json 完整记录 {id,kind,date,minute,payload,created}
+         * @return 写入成功返回 true
+         */
+        @JavascriptInterface
+        public boolean updateLog(String json) {
+            return writeLog(json);
+        }
+
+        /**
+         * 按 id 删除一条流水。
+         *
+         * @param id 记录 id
+         * @return 确实删掉一行返回 true
+         */
+        @JavascriptInterface
+        public boolean deleteLog(String id) {
+            if (id == null || id.isEmpty()) {
+                return false;
+            }
+            SQLiteDatabase db = null;
+            try {
+                db = openDb();
+                return db.delete("logs", "id=?", new String[]{id}) > 0;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /**
+         * 整表替换流水，用于导入备份与清空数据。
+         *
+         * @param jsonArray 记录数组；null / 空串视为清空
+         * @return 实际写入条数；解析或写入失败返回 -1
+         */
+        @JavascriptInterface
+        public int replaceLogs(String jsonArray) {
+            SQLiteDatabase db = null;
+            try {
+                JSONArray arr = new JSONArray(
+                        (jsonArray == null || jsonArray.isEmpty()) ? "[]" : jsonArray);
+                db = openDb();
+                db.beginTransaction();
+                try {
+                    db.execSQL("DELETE FROM logs");
+                    int count = 0;
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.optJSONObject(i);
+                        if (o != null && !o.optString("id", "").isEmpty()) {
+                            db.insertWithOnConflict("logs", null, logValues(o),
+                                    SQLiteDatabase.CONFLICT_REPLACE);
+                            count++;
+                        }
+                    }
+                    db.setTransactionSuccessful();
+                    return count;
+                } finally {
+                    db.endTransaction();
+                }
+            } catch (Exception e) {
+                return -1;
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /**
+         * 单条写入（插入或覆盖）的公共实现。
+         *
+         * @param json 记录 JSON，id 为空视为非法
+         * @return 写入成功返回 true
+         */
+        private boolean writeLog(String json) {
+            if (json == null || json.isEmpty()) {
+                return false;
+            }
+            SQLiteDatabase db = null;
+            try {
+                JSONObject o = new JSONObject(json);
+                if (o.optString("id", "").isEmpty()) {
+                    return false;
+                }
+                db = openDb();
+                db.insertWithOnConflict("logs", null, logValues(o), SQLiteDatabase.CONFLICT_REPLACE);
+                return true;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /**
+         * 把页面记录转换成 logs 表行；payload 存 JSON 文本，created 缺省补当前时间。
+         *
+         * @param o 页面传入的记录对象
+         * @return 可直接 insert 的列值
+         */
+        private ContentValues logValues(JSONObject o) {
+            ContentValues cv = new ContentValues();
+            cv.put("id", o.optString("id", ""));
+            cv.put("kind", o.optString("kind", ""));
+            cv.put("date", o.optString("date", ""));
+            cv.put("minute", o.optInt("minute", 0));
+            JSONObject payload = o.optJSONObject("payload");
+            cv.put("payload", payload == null ? "{}" : payload.toString());
+            long created = o.optLong("created", 0L);
+            cv.put("created", created > 0 ? created : System.currentTimeMillis());
+            return cv;
+        }
+
+        /**
+         * 解析 logs.payload 文本；脏数据按空对象处理，避免单条拖垮整份读取。
+         *
+         * @param text 数据库中的 payload 文本
+         * @return 解析后的对象，失败返回空对象
+         */
+        private JSONObject parsePayload(String text) {
+            if (text == null || text.isEmpty()) {
+                return new JSONObject();
+            }
+            try {
+                return new JSONObject(text);
+            } catch (Exception e) {
+                return new JSONObject();
             }
         }
 
@@ -498,7 +862,7 @@ public class MainActivity extends Activity {
             root.put("weights", weights);
 
             JSONArray exams = new JSONArray();
-            c = db.rawQuery("SELECT id,date,type,hospital,result,note,created FROM exams ORDER BY seq", null);
+            c = db.rawQuery("SELECT id,date,type,hospital,result,fee,feeType,note,created FROM exams ORDER BY seq", null);
             if (c != null) {
                 while (c.moveToNext()) {
                     JSONObject o = new JSONObject();
@@ -508,8 +872,10 @@ public class MainActivity extends Activity {
                     o.put("type", c.getString(2));
                     o.put("hospital", c.getString(3));
                     o.put("result", c.getString(4));
-                    o.put("note", c.getString(5));
-                    o.put("created", c.getLong(6));
+                    o.put("fee", c.getString(5));
+                    o.put("feeType", c.getString(6));
+                    o.put("note", c.getString(7));
+                    o.put("created", c.getLong(8));
 
                     JSONArray items = new JSONArray();
                     Cursor ci = db.rawQuery("SELECT n,v,u FROM exam_items WHERE exam_id=? ORDER BY seq",
@@ -562,6 +928,31 @@ public class MainActivity extends Activity {
             /* v1.4.0 新增状态：爸爸清单勾选、出生指南选择，整体以 JSON 片段存在 misc 表 */
             root.put("dadTasks", readMisc(db, "dadTasks"));
             root.put("birthGuide", readMisc(db, "birthGuide"));
+            /* v1.5.0 新增状态：补剂打卡（清单 + 按天勾选）、医院信息卡、待产包勾选 */
+            root.put("supplements", readMisc(db, "supplements"));
+            root.put("hospitalCard", readMisc(db, "hospitalCard"));
+            root.put("deliveryBag", readMisc(db, "deliveryBag"));
+            /* v1.5.1：备份新鲜度，记录最后一次导出时间戳 */
+            root.put("backupMeta", readMisc(db, "backupMeta"));
+
+            /* 高频流水：按日期、分钟、创建时间排序，页面按数组直接使用 */
+            JSONArray logs = new JSONArray();
+            c = db.rawQuery(
+                    "SELECT id,kind,date,minute,payload,created FROM logs ORDER BY date, minute, created", null);
+            if (c != null) {
+                while (c.moveToNext()) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", c.getString(0));
+                    o.put("kind", c.getString(1));
+                    o.put("date", c.getString(2));
+                    o.put("minute", c.getInt(3));
+                    o.put("payload", parsePayload(c.getString(4)));
+                    o.put("created", c.getLong(5));
+                    logs.put(o);
+                }
+                c.close();
+            }
+            root.put("logs", logs);
             return root;
         }
 
@@ -619,6 +1010,10 @@ public class MainActivity extends Activity {
 
                 writeMisc(db, "dadTasks", root.optJSONObject("dadTasks"));
                 writeMisc(db, "birthGuide", root.optJSONObject("birthGuide"));
+                writeMisc(db, "supplements", root.optJSONObject("supplements"));
+                writeMisc(db, "hospitalCard", root.optJSONObject("hospitalCard"));
+                writeMisc(db, "deliveryBag", root.optJSONObject("deliveryBag"));
+                writeMisc(db, "backupMeta", root.optJSONObject("backupMeta"));
 
                 JSONArray labs = root.optJSONArray("labs");
                 if (labs != null) {
@@ -663,6 +1058,8 @@ public class MainActivity extends Activity {
                         cv.put("type", o.optString("type", ""));
                         cv.put("hospital", o.optString("hospital", ""));
                         cv.put("result", o.optString("result", ""));
+                        cv.put("fee", o.optString("fee", ""));
+                        cv.put("feeType", o.optString("feeType", ""));
                         cv.put("note", o.optString("note", ""));
                         cv.put("created", o.optLong("created", 0L));
                         db.insertWithOnConflict("exams", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
@@ -739,7 +1136,8 @@ public class MainActivity extends Activity {
             if (hasProfile) {
                 return true;
             }
-            return nonEmpty(root, "labs") || nonEmpty(root, "weights") || nonEmpty(root, "exams");
+            return nonEmpty(root, "labs") || nonEmpty(root, "weights") || nonEmpty(root, "exams")
+                    || nonEmpty(root, "logs");
         }
 
         private boolean nonEmpty(JSONObject root, String key) {

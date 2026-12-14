@@ -68,6 +68,15 @@ h1,h2,h3,h4,p{margin:0}
 }
 .brand-txt b{display:block;font-size:15px;letter-spacing:.3px}
 .brand-txt small{display:block;font-size:11px;color:var(--ink3);letter-spacing:1.5px}
+/* 设置入口：从 Tab 移到顶栏右上角 */
+.top-gear{
+  width:34px;height:34px;border-radius:50%;border:1px solid var(--line);
+  background:#fff;color:var(--ink2);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:.18s;
+}
+.top-gear:hover{color:var(--brand-dark);border-color:#f0d3d9}
+.top-gear.hidden{display:none}
+.top-gear svg{width:18px;height:18px}
 
 main{padding:0 16px}
 
@@ -258,8 +267,32 @@ main{padding:0 16px}
 .item-ops .icon-btn{font-size:12.5px;min-width:26px;height:26px;padding:0 5px;white-space:nowrap;color:var(--ink3)}
 .item-ops .icon-btn:hover{color:var(--brand-dark)}
 
+/* 爸爸清单复选框：圆角方形，勾选后主色填充 + 白色对勾 */
+.ck{
+  display:inline-block;width:18px;height:18px;margin-top:1px;border-radius:5px;
+  border:1.5px solid #ded5d8;background:#f7f2f3;box-sizing:border-box;
+  position:relative;flex:none;transition:background .18s ease,border-color .18s ease;
+}
+.ck.on{background:var(--mint);border-color:var(--mint)}
+.ck.on::after{
+  content:'';position:absolute;left:4px;top:2px;width:4px;height:8px;
+  border:2px solid #fff;border-top:0;border-left:0;border-radius:1px;
+  transform:rotate(45deg);
+}
+
 /* ===================== 弹层内二选一卡片 ===================== */
 .opt-list{display:flex;flex-direction:column;gap:10px}
+/* 快速记录：两列小卡片 */
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick-item{
+  display:flex;gap:9px;align-items:flex-start;text-align:left;
+  border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px;
+  cursor:pointer;transition:background .15s;
+}
+.quick-item:active{background:#fdf7f8}
+.quick-item .dot{margin-top:5px}
+.quick-item .qm b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.quick-item .qm small{display:block;font-size:11px;color:var(--ink3);margin-top:3px}
 .opt-card{
   display:flex;align-items:flex-start;gap:11px;width:100%;text-align:left;
   padding:14px 14px 13px;border:1px solid var(--line);border-radius:15px;
@@ -290,6 +323,7 @@ main{padding:0 16px}
 .dot.mint{background:var(--mint)}
 .dot.amber{background:#e0a04a}
 .dot.gray{background:#d9d2d4}
+.dot.felt{background:#8b8fd6}
 
 /* ===================== 血值列表 ===================== */
 .lab-row{
@@ -339,6 +373,7 @@ main{padding:0 16px}
 }
 .tl-item.mint::before{border-color:var(--mint)}
 .tl-item.amber::before{border-color:#e0a04a}
+.tl-item.felt::before{border-color:#8b8fd6}
 .tl-date{font-size:11.5px;color:var(--ink3);letter-spacing:.4px;margin-bottom:2px}
 .tl-card{
   background:var(--card);border-radius:16px;padding:12px 14px;
@@ -428,6 +463,23 @@ main{padding:0 16px}
 .tabbar button.active{color:var(--brand-dark)}
 .tabbar button.active svg{transform:translateY(-1px)}
 .tabbar svg{transition:transform .2s}
+/* 中间加号：上浮圆形，不参与选中态 */
+.tabbar .tab-add{
+  border:0;background:none;padding:0;cursor:pointer;
+  /* 与其他 Tab 一样是纵向 flex：主轴纵向、交叉轴横向，居中要写 align-items，
+     之前的 align-items:flex-start 会让圆点靠左，宽屏下偏移尤其明显 */
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+}
+.tab-add .circle{
+  width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,#f3a0b1,#e8899b);
+  border:4px solid #fff;color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;line-height:1;
+  box-shadow:0 9px 20px rgba(232,137,155,.4);
+  transform:translateY(-16px);
+}
+.tabbar .tab-add:active .circle{transform:translateY(-15px) scale(.96)}
 
 /* ===================== 设置页 ===================== */
 .set-row{
@@ -607,6 +659,76 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
 }
 .lb-nav button:disabled{opacity:.3}
 
+/* ===================== 补剂打卡 ===================== */
+/* 近 7 天迷你打卡条：圆点填充表示当天有勾选 */
+.sup-week{display:flex;gap:5px;margin-top:14px}
+.sup-day{flex:1;text-align:center;font-size:10.5px;color:var(--ink3);line-height:1.5}
+.sup-day i{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;max-width:28px;aspect-ratio:1/1;margin:0 auto 4px;
+  border-radius:50%;border:1px solid var(--line);background:#fdfbfb;
+  color:transparent;font-style:normal;font-size:11px;
+}
+.sup-day.on i{background:var(--mint);border-color:var(--mint);color:#fff}
+.sup-day.today{color:var(--brand-dark);font-weight:600}
+/* 弹层内新增补剂：输入框 + 胶囊按钮 */
+.sup-add{display:flex;gap:8px;align-items:center;margin-top:12px}
+.sup-add .input{flex:1;min-width:0}
+
+/* ===================== 医院信息卡 ===================== */
+.tel-actions{display:flex;gap:8px;margin-top:12px}
+.tel-actions a{
+  flex:1;text-align:center;text-decoration:none;border:1px solid var(--line);
+  border-radius:14px;padding:12px 10px;font-size:14px;font-weight:600;
+  color:var(--ink);background:#fff;
+}
+.tel-actions a.primary{
+  background:linear-gradient(135deg,#f0a0b0,#e57f93);color:#fff;border-color:transparent;
+  box-shadow:0 8px 20px rgba(229,127,147,.28);
+}
+.tel-actions a:active{transform:scale(.98)}
+
+/* ===================== 待产包 ===================== */
+.bag-cat{display:flex;align-items:baseline;justify-content:space-between;margin:0 3px 8px}
+.bag-cat b{font-size:13.5px;font-weight:600}
+.bag-cat small{font-size:11.5px;color:var(--ink3)}
+.bag-add{display:flex;gap:8px;align-items:center;margin-top:12px}
+.bag-add .input{flex:1;min-width:0}
+.bag-seg{display:flex;gap:6px;flex-wrap:wrap}
+.bag-seg button{
+  border:1px solid var(--line);background:#fdfbfb;color:var(--ink2);
+  border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.bag-seg button.on{border-color:#f0b3c0;background:var(--brand-soft);color:var(--brand-dark)}
+
+/* ===================== 身体感受 ===================== */
+.feel-row{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+.feel-row > label{width:38px;flex:none;font-size:12.5px;color:var(--ink2);font-weight:500}
+.feel-scale{flex:1;min-width:0}
+.feel-vals{display:flex;gap:5px}
+.feel-v{
+  flex:1;border:1px solid var(--line);background:#fdfbfb;color:var(--ink2);
+  border-radius:9px;padding:8px 0;font-size:13px;font-weight:600;cursor:pointer;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.feel-v.on{border-color:#f0b3c0;background:var(--brand-soft);color:var(--brand-dark)}
+.feel-ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink3);margin-top:3px}
+.feel-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.feel-tag{
+  font-size:11.5px;color:var(--ink2);background:#f7f2f3;
+  border-radius:7px;padding:2px 7px;line-height:1.6;
+}
+
+/* ===================== 备份提醒 ===================== */
+.nudge{background:#fff7ec;border:1px solid #f0dfc0}
+.nudge b{display:block;font-size:13.5px;color:#8a5a1a;margin-bottom:6px}
+.nudge p{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:#8a5a1a}
+
+/* ===================== 参考范围标色（只标色，不下结论） ===================== */
+/* 列表预览在 .tl-items 里，需要更高优先级才能盖过它的 span 颜色 */
+.ref-out, .tl-items span.ref-out{color:#b9711d;font-weight:600}
+.ref-note{display:block;font-size:11px;color:var(--ink3);margin-top:3px;font-weight:400}
+
 /* ===================== Toast ===================== */
 .toast{
   position:fixed;left:50%;bottom:96px;transform:translate(-50%,12px);
@@ -640,6 +762,9 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
         <small data-page-node-id="eCZeXUyWtuQoNQk4p68ZXE"><!--pnid:6C0tBRp9dcF2EDh9GQ2SNK-->孕期检查记录</small>
       </div>
     </div>
+    <button class="top-gear" id="topGear" data-act="tab" data-tab="settings" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.07 4.14l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+    </button>
   </header>
 
   <main data-page-node-id="J3V5ZSxCP7K8fRgEl1G1NR" id="main"></main>
@@ -653,6 +778,7 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
       <svg data-page-node-id="Yv58yD4KM7DX8QC63D97J0" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><path data-page-node-id="NFdK6FhNIEQkcLkC0CHcmO" d="M3 17.5l5-6 4 3 6-8"/><circle data-page-node-id="N4joenn70EtwiPLx9Ik3Wk" cx="3" cy="17.5" r="1.6"/><circle data-page-node-id="T6QIrjgnRNgad66oPm17bQ" cx="18" cy="6.5" r="1.6"/></svg>
       <span data-page-node-id="zucTBrQGkGd7PasB2gfroG"><!--pnid:D08Vh7pkFETiagbocSUCt5-->指标</span>
     </button>
+    <button class="tab-add" data-act="quick-add" aria-label="快速记录"><span class="circle">＋</span></button>
     <button data-page-node-id="NDN0XdFnc9y7Hy1hYAHSoC" data-act="tab" data-tab="exams">
       <svg data-page-node-id="xmcPikvuewvm8if5XLUugv" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><rect data-page-node-id="4lUTn6j1QOmgbcSUpnykrv" height="16" rx="2.6" width="18" x="3" y="5"/><path data-page-node-id="1Nvk4BPpEvyBHqAq4hzNHI" d="M8 3v4M16 3v4M3 10.5h18"/></svg>
       <span data-page-node-id="9eDqbAxytyM69miabWzCDE"><!--pnid:8yr3LvLTI1jMsDLxXtGKQr-->产检</span>
@@ -660,10 +786,6 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
     <button data-page-node-id="vDFyOrIINVTn4Wl77JnOnx" data-act="tab" data-tab="timeline">
       <svg data-page-node-id="ajefd2k5lmuVGNOzbrztLB" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><circle data-page-node-id="SJjuW8UqXonjLsW0Mg9RaU" cx="12" cy="12" r="8.6"/><path data-page-node-id="abWDaGdz9dPmqJdyHZ1HOK" d="M12 7.4V12l3 1.9"/></svg>
       <span data-page-node-id="kypQ97LnKDWQgIpXiwD5Af"><!--pnid:Hno11NTDQhoqRZEvj3fOd3-->时间线</span>
-    </button>
-    <button data-page-node-id="kdguAvP7vFuIcZJJytgcNn" data-act="tab" data-tab="settings">
-      <svg data-page-node-id="axoXJhT99lq3BNSjs0K7U4" fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><path data-page-node-id="X8dRyKpHS2IVUsToJgLuge" d="M4 7h9M17.5 7H20M4 17h3M11.5 17H20"/><circle data-page-node-id="V0KQo4C7qo88S59CZM7ehn" cx="15.2" cy="7" r="2.3"/><circle data-page-node-id="tsFsOO5cwoKKgwB5UKoz1f" cx="9.2" cy="17" r="2.3"/></svg>
-      <span data-page-node-id="LsQRGCDEv5j5JBCfKP7hy5"><!--pnid:IqF8RLjlPKz5tF2BAmBdPg-->设置</span>
     </button>
   </nav>
 </div>
@@ -745,10 +867,14 @@ function n2d(n){
   return new Date(n).toISOString().slice(0, 10);
 }
 
+/** Date -> 本地 'YYYY-MM-DD' */
+function localDate(t){
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+
 /** 今天的 'YYYY-MM-DD'（本地时间） */
 function todayStr(){
-  var t = new Date();
-  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  return localDate(new Date());
 }
 
 /** '2026-03-05' -> '3月5日' */
@@ -798,6 +924,154 @@ function toast(msg){
    ================================================================== */
 var STORE_KEY = 'haoyun_journal_v1';
 
+/* ---- 补剂打卡 / 医院信息卡：默认结构与归一化 ---- */
+/* 首次使用时给出的常见补剂，用户可在弹层里自行增删 */
+var SUP_DEFAULT_ITEMS = ['叶酸', '铁剂', '钙片', 'DHA'];
+
+/* 医院信息卡字段：表单、展示、判空共用这一份，避免三处各写一遍 */
+var HOSPITAL_FIELDS = [
+  { k: 'hospital', label: '医院' },
+  { k: 'doctor',   label: '主治医生' },
+  { k: 'dept',     label: '科室 / 楼层' },
+  { k: 'phone',    label: '急诊电话' },
+  { k: 'parking',  label: '停车 / 路线' },
+  { k: 'note',     label: '备注' }
+];
+
+/**
+ * 补剂数据归一化。
+ * 结构：{ items:[{id,name}], days:{ 'YYYY-MM-DD': [补剂 id...] } }
+ * 只有完全缺少 items 时才补默认清单；用户主动删空后保持空清单，不强行恢复。
+ *
+ * @param {Object|null} raw 来自数据库或备份的原始对象
+ * @returns {Object} 可直接使用的补剂状态
+ */
+function normalizeSupplements(raw){
+  var out = { items: [], days: {} };
+  if(raw && Array.isArray(raw.items)){
+    raw.items.forEach(function(it){
+      if(!it) return;
+      var name = String(it.name == null ? '' : it.name).trim();
+      if(!name) return;
+      out.items.push({ id: it.id || uid(), name: name });
+    });
+  }else{
+    SUP_DEFAULT_ITEMS.forEach(function(n){ out.items.push({ id: uid(), name: n }); });
+  }
+  if(raw && raw.days && typeof raw.days === 'object'){
+    var ids = {};
+    out.items.forEach(function(it){ ids[it.id] = 1; });
+    Object.keys(raw.days).forEach(function(d){
+      var list = raw.days[d];
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(list)) return;
+      /* 已删除的补剂不再保留勾选痕迹 */
+      var keep = list.filter(function(id){ return ids[id]; });
+      if(keep.length) out.days[d] = keep;
+    });
+  }
+  return out;
+}
+
+/**
+ * 医院信息卡归一化：固定六个文本字段，缺失一律补空串。
+ * @param {Object|null} raw 原始对象
+ * @returns {Object} 形如 {hospital, doctor, dept, phone, parking, note}
+ */
+function normalizeHospitalCard(raw){
+  var out = {};
+  HOSPITAL_FIELDS.forEach(function(f){
+    var v = raw ? raw[f.k] : '';
+    out[f.k] = (v == null) ? '' : String(v);
+  });
+  return out;
+}
+
+/** 医院卡是否已有内容（决定展示卡片还是空态） */
+function hospitalHasData(){
+  var h = state.hospitalCard || {};
+  for(var i = 0; i < HOSPITAL_FIELDS.length; i++){
+    if(String(h[HOSPITAL_FIELDS[i].k] || '').trim()) return true;
+  }
+  return false;
+}
+
+/* ---- 待产包：分类固定，清单 = 预设 + 自定义 ---- */
+var BAG_CATS = [
+  { k: 'doc',   name: '证件资料' },
+  { k: 'mom',   name: '妈妈用品' },
+  { k: 'baby',  name: '宝宝用品' },
+  { k: 'other', name: '其他杂物' }
+];
+
+var BAG_PRESETS = [
+  { id: 'bag-doc-1', cat: 'doc',  name: '身份证（双方）' },
+  { id: 'bag-doc-2', cat: 'doc',  name: '医保卡 / 就诊卡' },
+  { id: 'bag-doc-3', cat: 'doc',  name: '母子健康手册 / 产检本' },
+  { id: 'bag-doc-4', cat: 'doc',  name: '结婚证' },
+  { id: 'bag-doc-5', cat: 'doc',  name: '生育登记 / 准生材料' },
+  { id: 'bag-doc-6', cat: 'doc',  name: '银行卡与少量现金' },
+  { id: 'bag-mom-1', cat: 'mom',  name: '月子服 / 哺乳衣' },
+  { id: 'bag-mom-2', cat: 'mom',  name: '一次性内裤' },
+  { id: 'bag-mom-3', cat: 'mom',  name: '产褥垫' },
+  { id: 'bag-mom-4', cat: 'mom',  name: '产妇卫生巾' },
+  { id: 'bag-mom-5', cat: 'mom',  name: '防溢乳垫' },
+  { id: 'bag-mom-6', cat: 'mom',  name: '拖鞋与厚袜子' },
+  { id: 'bag-mom-7', cat: 'mom',  name: '洗漱用品' },
+  { id: 'bag-mom-8', cat: 'mom',  name: '吸管杯 / 水杯' },
+  { id: 'bag-mom-9', cat: 'mom',  name: '收腹带' },
+  { id: 'bag-mom-10', cat: 'mom', name: '出院长袖外套' },
+  { id: 'bag-baby-1', cat: 'baby', name: '纸尿裤（NB 号）' },
+  { id: 'bag-baby-2', cat: 'baby', name: '包被' },
+  { id: 'bag-baby-3', cat: 'baby', name: '和尚服 / 连体衣' },
+  { id: 'bag-baby-4', cat: 'baby', name: '帽子与袜子' },
+  { id: 'bag-baby-5', cat: 'baby', name: '奶瓶与备用奶粉' },
+  { id: 'bag-baby-6', cat: 'baby', name: '湿巾与护臀膏' },
+  { id: 'bag-baby-7', cat: 'baby', name: '纱布巾 / 浴巾' },
+  { id: 'bag-other-1', cat: 'other', name: '产检资料袋' },
+  { id: 'bag-other-2', cat: 'other', name: '充电器与充电宝' },
+  { id: 'bag-other-3', cat: 'other', name: '零食 / 巧克力' },
+  { id: 'bag-other-4', cat: 'other', name: '陪护用品' }
+];
+
+/**
+ * 待产包状态归一化。
+ * 结构：{ checked: { 条目 id: true }, custom: [{id, name, cat}] }
+ * 预设条目 id 固定，自定义条目跟分类一起存，便于换机后完整恢复。
+ *
+ * @param {Object|null} raw 来自数据库或备份的原始对象
+ * @returns {Object} 可直接使用的待产包状态
+ */
+function normalizeDeliveryBag(raw){
+  var out = { checked: {}, custom: [] };
+  if(raw && raw.checked && typeof raw.checked === 'object'){
+    Object.keys(raw.checked).forEach(function(id){
+      if(raw.checked[id]) out.checked[id] = true;
+    });
+  }
+  if(raw && Array.isArray(raw.custom)){
+    raw.custom.forEach(function(it){
+      if(!it) return;
+      var name = String(it.name == null ? '' : it.name).trim();
+      if(!name) return;
+      var cat = ['doc', 'mom', 'baby', 'other'].indexOf(it.cat) >= 0 ? it.cat : 'other';
+      out.custom.push({ id: it.id || uid(), name: name, cat: cat });
+    });
+  }
+  return out;
+}
+
+/* ---- 身体感受：五项 1–5 分 + 一句话，一天一条，走 logs 流水 ---- */
+var FEEL_FIELDS = [
+  { k: 'nausea',   label: '恶心', low: '没有', high: '很重' },
+  { k: 'vomit',    label: '呕吐', low: '没有', high: '很重' },
+  { k: 'swelling', label: '水肿', low: '没有', high: '很重' },
+  { k: 'sleep',    label: '睡眠', low: '很差', high: '很好' },
+  { k: 'mood',     label: '情绪', low: '低落', high: '很好' }
+];
+
+/** 身体感受表单里当前选中的分值（弹层内交互用，不落库） */
+var feelPick = {};
+
 var state = loadState();
 
 function loadState(){
@@ -807,7 +1081,14 @@ function loadState(){
     exams: [],
     weights: [],
     dadTasks: {},
-    birthGuide: {}
+    birthGuide: {},
+    /* 补剂打卡、医院信息卡、待产包：低频状态，随整份 state 一起落库 */
+    supplements: normalizeSupplements(null),
+    hospitalCard: normalizeHospitalCard(null),
+    deliveryBag: normalizeDeliveryBag(null),
+    /* 备份新鲜度：只记最后一次导出的时间戳，用于设置页提醒 */
+    backupMeta: { lastExportAt: 0 },
+    logs: []
   };
   try{
     var raw = null;
@@ -836,6 +1117,13 @@ function loadState(){
         /* 兼容早期没有清单/指南勾选状态的版本 */
         base.dadTasks   = (s.dadTasks && typeof s.dadTasks === 'object') ? s.dadTasks : {};
         base.birthGuide = (s.birthGuide && typeof s.birthGuide === 'object') ? s.birthGuide : {};
+        /* 兼容早期没有补剂打卡 / 医院信息卡 / 待产包的版本 */
+        base.supplements  = normalizeSupplements(s.supplements);
+        base.hospitalCard = normalizeHospitalCard(s.hospitalCard);
+        base.deliveryBag  = normalizeDeliveryBag(s.deliveryBag);
+        base.backupMeta   = { lastExportAt: (s.backupMeta && +s.backupMeta.lastExportAt) || 0 };
+        /* 兼容早期没有高频流水的版本 */
+        base.logs = Array.isArray(s.logs) ? s.logs : [];
       }
       if(needMigrate){ window.AndroidBridge.save(raw); } /* 迁移数据落库 */
     }
@@ -868,6 +1156,15 @@ function photoBridge(){
     && typeof window.AndroidBridge.readPhoto === 'function');
 }
 
+/** 原生 logs 增量接口是否可用；老版本 APK 没有这些方法时退回整份保存 */
+function logsBridge(){
+  return !!(window.AndroidBridge
+    && typeof window.AndroidBridge.appendLog === 'function'
+    && typeof window.AndroidBridge.updateLog === 'function'
+    && typeof window.AndroidBridge.deleteLog === 'function'
+    && typeof window.AndroidBridge.replaceLogs === 'function');
+}
+
 /**
  * 生成给原生层落库的副本。
  * 已落盘的照片只保留文件名与尺寸，避免每次保存都把几 MB base64 重新搬运、重新写文件。
@@ -876,6 +1173,8 @@ function photoBridge(){
 function stateForStore(){
   var out = {};
   for(var k in state){ out[k] = state[k]; }
+  /* 高频流水走 logs 增量接口，不随整份保存重写；浏览器预览无桥接时仍整份存 */
+  if(logsBridge()) delete out.logs;
   out.exams = (state.exams || []).map(function(e){
     var o = {};
     for(var f in e){ o[f] = e[f]; }
@@ -948,6 +1247,145 @@ function imageThumbData(im){
 }
 
 /* ==================================================================
+   2.1 字号三档
+   ================================================================== */
+var FONT_KEY = 'haoyun_font_v1';
+var FONT_LABELS = ['小', '标准', '大'];
+var FONT_STEPS = [92, 100, 112];
+
+/** 读取本机字号偏好：0 小 / 1 标准 / 2 大，缺失或越界按标准 */
+var fontLevel = (function(){
+  try{
+    var v = parseInt(localStorage.getItem(FONT_KEY), 10);
+    return (v === 0 || v === 1 || v === 2) ? v : 1;
+  }catch(e){ return 1; }
+})();
+
+/**
+ * 应用当前字号档位：App 内走原生 textZoom，浏览器预览用页面缩放兜底。
+ */
+function applyFontLevel(){
+  var pct = FONT_STEPS[fontLevel] || 100;
+  if(window.AndroidBridge && typeof window.AndroidBridge.setTextZoom === 'function'){
+    try{ window.AndroidBridge.setTextZoom(pct); return; }catch(e){ /* 老 APK 无接口时退回页面缩放 */ }
+  }
+  document.documentElement.style.zoom = pct / 100;
+}
+
+/**
+ * 切换字号档位并持久化，立即生效。
+ *
+ * @param {number} level 0 小 / 1 标准 / 2 大
+ */
+function setFontLevel(level){
+  fontLevel = (level === 0 || level === 1 || level === 2) ? level : 1;
+  try{ localStorage.setItem(FONT_KEY, String(fontLevel)); }catch(e){ /* 隐私模式写入失败不影响本次生效 */ }
+  applyFontLevel();
+  render();
+  toast('字号已切换为「' + FONT_LABELS[fontLevel] + '」');
+}
+
+/* ==================================================================
+   2.2 高频流水（logs）
+   ================================================================== */
+
+/**
+ * 新增一条高频流水（身体感受等）。
+ * App 内只调 appendLog 单条落库，不触发整份 state 保存。
+ *
+ * @param {string} kind 记录类型，如 feeling
+ * @param {Object} payload 该类型的字段（备注等）
+ * @param {Date} [when] 记录时间，默认当前
+ * @returns {Object|null} 成功返回记录对象，失败返回 null
+ */
+function addLog(kind, payload, when){
+  var t = when || new Date();
+  var rec = {
+    id: uid(),
+    kind: kind,
+    date: localDate(t),
+    minute: t.getHours() * 60 + t.getMinutes(),
+    payload: payload || {},
+    created: t.getTime()
+  };
+  if(logsBridge()){
+    var ok = false;
+    try{ ok = window.AndroidBridge.appendLog(JSON.stringify(rec)); }catch(e){ ok = false; }
+    if(!ok){ toast('记录保存失败，请重试'); return null; }
+  }
+  state.logs.push(rec);
+  if(!logsBridge()) saveState();
+  return rec;
+}
+
+/**
+ * 更新一条流水；记录不存在时由原生层插入。
+ *
+ * @param {Object} rec 已合并新字段的记录对象（必须含 id）
+ * @returns {boolean} 是否更新成功
+ */
+function patchLog(rec){
+  if(!rec || !rec.id) return false;
+  if(logsBridge()){
+    try{
+      if(!window.AndroidBridge.updateLog(JSON.stringify(rec))){
+        toast('更新失败，请重试');
+        return false;
+      }
+    }catch(e){ toast('更新失败，请重试'); return false; }
+  }
+  var arr = state.logs || [];
+  var found = false;
+  for(var i = 0; i < arr.length; i++){
+    if(arr[i].id === rec.id){ arr[i] = rec; found = true; break; }
+  }
+  if(!found) arr.push(rec);
+  state.logs = arr;
+  if(!logsBridge()) saveState();
+  return true;
+}
+
+/**
+ * 删除一条流水。
+ *
+ * @param {string} id 记录 id
+ * @returns {boolean} 是否删除成功
+ */
+function removeLog(id){
+  if(!id) return false;
+  if(logsBridge()){
+    try{
+      if(!window.AndroidBridge.deleteLog(id)) return false;
+    }catch(e){ return false; }
+  }
+  state.logs = (state.logs || []).filter(function(x){ return x.id !== id; });
+  if(!logsBridge()) saveState();
+  return true;
+}
+
+/**
+ * 整表替换流水：导入备份、清空数据时使用。
+ * 原生可用时只动 logs 表；浏览器预览退回随整份 state 保存。
+ *
+ * @param {Array} list 流水数组
+ * @returns {boolean} 是否写入成功
+ */
+function replaceLogsState(list){
+  var arr = Array.isArray(list) ? list : [];
+  if(logsBridge()){
+    try{
+      if(window.AndroidBridge.replaceLogs(JSON.stringify(arr)) < 0){
+        toast('流水保存失败，请重试');
+        return false;
+      }
+    }catch(e){ toast('流水保存失败，请重试'); return false; }
+  }
+  state.logs = arr;
+  if(!logsBridge()) saveState();
+  return true;
+}
+
+/* ==================================================================
    3. 孕期计算
    ================================================================== */
 /** 根据日期算孕周；未设置末次月经时返回 null */
@@ -984,7 +1422,7 @@ function getEdd(){
 function stageOf(days){
   if(days < 98)  return { name:'孕早期', tip:'补充叶酸，避免剧烈运动，注意休息' };
   if(days < 196) return { name:'孕中期', tip:'均衡营养、适度散步，按时产检' };
-  return { name:'孕晚期', tip:'每天数胎动，留意宫缩、见红与破水' };
+  return { name:'孕晚期', tip:'按时产检，留意见红与破水，准备好待产包' };
 }
 
 /* ---------------- 体重与增重参考 ---------------- */
@@ -1136,6 +1574,24 @@ var currentTab = 'home';
 var metricPane = 'lab';   // 指标页内部分段：lab（血值） / weight（体重）
 var birthPane = 'dad';    // 生育页内部分段：dad（爸爸行动清单） / guide（出生办理指南）
 
+/**
+ * 空态卡片：图标 + 标题 + 说明 + 可选主动作。
+ *
+ * @param {Object} o {title 标题, desc 说明, action:{label 按钮文案, act 动作名, tab?, pane?}}
+ * @returns {string} 可直接插入页面的 HTML
+ */
+function emptyCard(o){
+  var a = (o && o.action) || null;
+  return '<div class="card"><div class="empty"><div class="ico">◌</div>'
+    +  '<p>' + esc((o && o.title) || '') + (o && o.desc ? '<br>' + esc(o.desc) : '') + '</p>'
+    +  (a
+        ? '<button class="btn btn-ghost" data-act="' + esc(a.act) + '"'
+            + (a.tab ? ' data-tab="' + esc(a.tab) + '"' : '')
+            + (a.pane ? ' data-pane="' + esc(a.pane) + '"' : '') + '>' + esc(a.label) + '</button>'
+        : '')
+    +  '</div></div>';
+}
+
 function render(){
   var main = $('#main');
   var html = '';
@@ -1152,7 +1608,7 @@ function render(){
   if(currentTab === 'metrics'){
     requestAnimationFrame(function(){
       if(metricPane === 'weight') drawWeightChart();
-      else drawLabChart();
+      else if(metricPane === 'lab') drawLabChart();
     });
   }
 }
@@ -1161,6 +1617,9 @@ function updateTabs(){
   $$('#tabbar button').forEach(function(b){
     b.classList.toggle('active', b.dataset.tab === currentTab);
   });
+  /* 设置改为顶栏齿轮：停留在设置页时隐藏，避免重复入口 */
+  var gear = $('#topGear');
+  if(gear) gear.classList.toggle('hidden', currentTab === 'settings');
 }
 
 /* ---------------- 首页 ---------------- */
@@ -1215,7 +1674,7 @@ function viewHome(){
   var dadDone = 0, dadTotal = 0;
   if(dadTasks){ for(var dk in dadTasks){ if(dadTasks[dk]) dadDone++; dadTotal++; } }
   var dadProgress = (dadTasks && dadTotal) ? (dadDone + '/' + dadTotal) : '待开始';
-  html += '<div class="card" data-act="tab" data-tab="birth" style="cursor:pointer;margin-top:14px">'
+  html += '<div class="card" data-act="tab" data-tab="birth" data-pane="dad" style="cursor:pointer;margin-top:14px">'
        +   '<div class="item">'
        +     '<span class="dot mint"></span>'
        +     '<div class="item-main">'
@@ -1223,6 +1682,24 @@ function viewHome(){
        +       '<div class="item-sub">待产到出生，陪产爸爸该做的事</div>'
        +     '</div>'
        +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">' + dadProgress + ' ›</span></div>'
+       +   '</div>'
+       + '</div>';
+
+  /* --- 医院信息入口：孕晚期半夜出发前最常翻的一张卡 --- */
+  var hc = state.hospitalCard || {};
+  var hcDone = hospitalHasData();
+  var hcSub = hcDone
+    ? ((hc.hospital || '医院信息') + (String(hc.phone || '').trim() ? ' · 急诊电话已记' : ''))
+    : '医院 · 医生 · 急诊电话';
+  html += '<div class="card" data-act="goto-hospital" style="cursor:pointer;margin-top:10px">'
+       +   '<div class="item">'
+       +     '<span class="dot ' + (hcDone ? 'mint' : 'gray') + '"></span>'
+       +     '<div class="item-main">'
+       +       '<div class="item-title"><b>医院信息</b></div>'
+       +       '<div class="item-sub">' + esc(hcSub) + '</div>'
+       +     '</div>'
+       +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">'
+       +       (hcDone ? '查看' : '去填写') + ' ›</span></div>'
        +   '</div>'
        + '</div>';
 
@@ -1273,11 +1750,11 @@ function viewHome(){
        +  '<button class="link" data-act="pane" data-pane="lab">查看趋势 ›</button></div>';
 
   if(!labs.length){
-    html += '<div class="card"><div class="empty">'
-         +  '<div class="ico">◌</div>'
-         +  '<p>还没有血值记录<br>记录 HCG 和孕酮，看看翻倍情况</p>'
-         +  '<button class="btn btn-ghost" data-act="add-lab">记录第一次</button>'
-         + '</div></div>';
+    html += emptyCard({
+      title: '还没有血值记录',
+      desc: '记录 HCG 和孕酮，看看翻倍情况',
+      action: { label: '记录第一次', act: 'add-lab' }
+    });
   }else{
     var l0 = labs[0], l1 = labs[1];
     html += '<div class="card"><div class="mini-grid">';
@@ -1320,15 +1797,16 @@ function viewHome(){
        +  '<button class="link" data-act="tab" data-tab="timeline">时间线 ›</button></div>';
 
   if(!evs.length){
-    html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         +  '<p>还没有任何记录</p>'
-         +  '<button class="btn btn-ghost" data-act="load-demo">载入示例数据看看</button>'
-         + '</div></div>';
+    html += emptyCard({
+      title: '还没有任何记录',
+      desc: '从一条血值或体重开始',
+      action: { label: '载入示例数据看看', act: 'load-demo' }
+    });
   }else{
     html += '<div class="card"><div class="list">';
     evs.forEach(function(ev){
       html += '<div class="item">'
-           +   '<span class="dot ' + (ev.kind === 'lab' ? 'mint' : ev.kind === 'weight' ? 'amber' : '') + '"></span>'
+           +   '<span class="dot ' + (ev.kind === 'lab' ? 'mint' : ev.kind === 'weight' ? 'amber' : ev.kind === 'feeling' ? 'felt' : '') + '"></span>'
            +   '<div class="item-main">'
            +     '<div class="item-title"><b>' + esc(ev.title) + '</b></div>'
            +     '<div class="item-sub">' + fmtCN(ev.date) + ' · ' + fmtWeekShort(gestAge(ev.date)) + ' · ' + esc(ev.summary) + '</div>'
@@ -1529,10 +2007,120 @@ function regionText(pv, c){
 
 function viewBirth(){
   var html = '<div class="seg-tabs">'
-    + '<button data-act="birth-pane" data-pane="dad" class="' + (birthPane === 'dad' ? 'active' : '') + '">爸爸行动清单</button>'
-    + '<button data-act="birth-pane" data-pane="guide" class="' + (birthPane === 'guide' ? 'active' : '') + '">出生办理指南</button>'
+    + '<button data-act="birth-pane" data-pane="dad" class="' + (birthPane === 'dad' ? 'active' : '') + '">爸爸清单</button>'
+    + '<button data-act="birth-pane" data-pane="guide" class="' + (birthPane === 'guide' ? 'active' : '') + '">出生指南</button>'
+    + '<button data-act="birth-pane" data-pane="hospital" class="' + (birthPane === 'hospital' ? 'active' : '') + '">医院信息</button>'
+    + '<button data-act="birth-pane" data-pane="bag" class="' + (birthPane === 'bag' ? 'active' : '') + '">待产包</button>'
     + '</div>';
-  return html + (birthPane === 'guide' ? viewBirthGuide() : viewDadTasks());
+  if(birthPane === 'guide')   return html + viewBirthGuide();
+  if(birthPane === 'hospital') return html + viewHospitalCard();
+  if(birthPane === 'bag')     return html + viewDeliveryBag();
+  return html + viewDadTasks();
+}
+
+/* ---------------- 待产包清单 ---------------- */
+/** 某个分类下的全部条目：预设在前，自定义在后 */
+function bagListFor(cat){
+  var arr = [];
+  BAG_PRESETS.forEach(function(it){ if(it.cat === cat) arr.push(it); });
+  (state.deliveryBag.custom || []).forEach(function(it){ if(it.cat === cat) arr.push(it); });
+  return arr;
+}
+
+/** 待产包整体进度 */
+function bagProgress(){
+  var total = 0, done = 0;
+  BAG_CATS.forEach(function(c){
+    bagListFor(c.k).forEach(function(it){
+      total++;
+      if(state.deliveryBag.checked[it.id]) done++;
+    });
+  });
+  return { total: total, done: done };
+}
+
+/**
+ * 待产包分段：总进度 + 按分类的可勾选清单。
+ * 自定义条目可删除；勾选状态与自定义条目分别存在 misc.deliveryBag。
+ * @returns {string} 可直接插入页面的 HTML
+ */
+function viewDeliveryBag(){
+  var st = bagProgress();
+  var pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+  var html = '<div class="sec-title"><h3>待产包</h3>'
+           +   '<button class="link" data-act="bag-add">＋ 添加</button></div>'
+           + '<div class="card" style="margin-bottom:12px">'
+           +   '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">'
+           +     '<b style="font-size:14px">已备 ' + st.done + ' / ' + st.total + '</b>'
+           +     '<span style="font-size:12px;color:var(--ink3)">' + pct + '%</span>'
+           +   '</div>'
+           +   '<div class="hero-bar" style="background:var(--brand-soft)"><i style="width:' + pct + '%;background:var(--brand)"></i></div>'
+           +   '<p class="hint" style="margin-top:10px">清单按常见医院要求整理，可按本院规定增删；入院前当对照表逐项核对一遍。</p>'
+           + '</div>';
+
+  BAG_CATS.forEach(function(c){
+    var list = bagListFor(c.k);
+    var hit = list.filter(function(it){ return state.deliveryBag.checked[it.id]; }).length;
+    html += '<div class="bag-cat"><b>' + c.name + '</b><small>' + hit + ' / ' + list.length + '</small></div>'
+         +  '<div class="card" style="margin-bottom:12px;padding-top:6px;padding-bottom:6px"><div class="list">';
+    list.forEach(function(it){
+      var on = !!state.deliveryBag.checked[it.id];
+      var custom = it.id.indexOf('bag-custom-') === 0;
+      html += '<div class="item" data-act="bag-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer">'
+        +     '<span class="dot ' + (on ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
+        +     '<div class="item-main"><div class="item-title"><b style="'
+        +       (on ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(it.name) + '</b></div></div>'
+        +     '<div class="item-ops">'
+        +       '<span class="ck' + (on ? ' on' : '') + '" aria-hidden="true"></span>'
+        +       (custom ? '<button class="icon-btn" data-act="bag-del" data-id="' + esc(it.id) + '" title="删除">删</button>' : '')
+        +     '</div>'
+        +   '</div>';
+    });
+    html += '</div></div>';
+  });
+  return html;
+}
+
+/* ---------------- 医院 / 医生信息卡 ---------------- */
+/**
+ * 医院信息分段：已有内容则展示信息卡（电话可一键拨号），否则显示空态引导。
+ * @returns {string} 可直接插入页面的 HTML
+ */
+function viewHospitalCard(){
+  var h = state.hospitalCard || {};
+  if(!hospitalHasData()){
+    return emptyCard({
+      title: '还没有医院信息',
+      desc: '把医院、医生和急诊电话记在这里，半夜出发不慌',
+      action: { label: '填写医院信息', act: 'edit-hospital' }
+    });
+  }
+
+  var html = '<div class="card">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px">'
+    +   '<b style="font-size:14.5px">' + esc(h.hospital || '医院信息') + '</b>'
+    +   '<button class="btn btn-ghost btn-mini" data-act="edit-hospital">编辑</button>'
+    + '</div>';
+
+  HOSPITAL_FIELDS.forEach(function(f){
+    if(f.k === 'hospital') return;
+    var v = String(h[f.k] || '').trim();
+    if(!v) return;
+    html += '<div class="set-row"><span class="k">' + esc(f.label) + '</span>'
+         +  '<span class="v" style="text-align:right;max-width:64%">' + esc(v) + '</span></div>';
+  });
+  html += '</div>';
+
+  var tel = String(h.phone || '').replace(/[^\d+]/g, '');
+  if(tel){
+    html += '<div class="tel-actions">'
+         +   '<a class="primary" href="tel:' + esc(tel) + '">拨打 ' + esc(h.phone) + '</a>'
+         + '</div>';
+  }
+
+  html += '<p class="placeholder-note">信息只保存在这台设备上。点上面的按钮会打开系统拨号盘，不会自动拨出；'
+       +  '情况紧急请直接拨打 120。</p>';
+  return html;
 }
 
 function viewDadTasks(){
@@ -1568,7 +2156,7 @@ function viewDadTasks(){
       +       '<span class="badge ' + (t.tag === '优先' ? 'bad' : t.tag === '流程' ? 'now' : 'mute') + '">' + esc(t.tag) + '</span></div>'
       +     '<div class="item-sub">' + esc(t.detail) + '</div>'
       +   '</div>'
-      +   '<div class="item-ops"><span style="font-size:16px;color:' + (checked ? 'var(--mint)' : 'var(--ink3)') + '">' + (checked ? '☑' : '☐') + '</span></div>'
+      +   '<div class="item-ops"><span class="ck' + (checked ? ' on' : '') + '" aria-hidden="true"></span></div>'
       + '</div>'
       + '</div>';
   });
@@ -1682,10 +2270,11 @@ function viewLabPane(){
   html += '<div class="sec-title"><h3>全部记录</h3><span style="font-size:12px;color:var(--ink3)">' + labs.length + ' 条</span></div>';
 
   if(!labs.length){
-    html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         +  '<p>还没有记录</p>'
-         +  '<button class="btn btn-ghost" data-act="add-lab">添加第一条</button>'
-         + '</div></div>';
+    html += emptyCard({
+      title: '还没有记录',
+      desc: 'HCG 隔 48 小时看翻倍',
+      action: { label: '添加第一条', act: 'add-lab' }
+    });
   }else{
     html += '<div class="card">';
     labs.forEach(function(l){
@@ -1716,9 +2305,12 @@ function viewMetrics(){
   var html = '<div class="seg-tabs">'
     + '<button data-act="pane" data-pane="lab" class="' + (metricPane === 'lab' ? 'active' : '') + '">HCG / 孕酮</button>'
     + '<button data-act="pane" data-pane="weight" class="' + (metricPane === 'weight' ? 'active' : '') + '">体重变化</button>'
+    + '<button data-act="pane" data-pane="feeling" class="' + (metricPane === 'feeling' ? 'active' : '') + '">身体感受</button>'
     + '</div>';
 
-  return html + (metricPane === 'weight' ? viewWeightPane() : viewLabPane());
+  if(metricPane === 'weight') return html + viewWeightPane();
+  if(metricPane === 'feeling') return html + viewFeelingPane();
+  return html + viewLabPane();
 }
 
 /* ---------------- 体重页 ---------------- */
@@ -1731,10 +2323,11 @@ function viewWeightPane(){
        +  '<button class="link" data-act="add-weight">＋ 记录</button></div>';
 
   if(!ws.length){
-    html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         +  '<p>还没有体重记录<br>建议每周固定时间（早晨空腹）称一次</p>'
-         +  '<button class="btn btn-ghost" data-act="add-weight">记录第一次</button>'
-         + '</div></div>';
+    html += emptyCard({
+      title: '还没有体重记录',
+      desc: '建议每周固定时间（早晨空腹）称一次',
+      action: { label: '记录第一次', act: 'add-weight' }
+    });
     return html;
   }
 
@@ -1824,6 +2417,24 @@ function viewWeightPane(){
 }
 
 /* ---------------- 产检页 ---------------- */
+/** 费用显示文本：如「235.5 元（自费）」，没记费用时返回空串 */
+function feeText(e){
+  if(!e || !e.fee) return '';
+  return e.fee + ' 元' + (e.feeType === 'self' ? '（自费）' : e.feeType === 'insurance' ? '（医保）' : '');
+}
+
+/** 产检费用合计：自费单独累计，供设置页统计 */
+function feeSummary(){
+  var total = 0, self = 0;
+  state.exams.forEach(function(e){
+    var v = parseFloat(e.fee);
+    if(isNaN(v)) return;
+    total += v;
+    if(e.feeType === 'self') self += v;
+  });
+  return { total: total, self: self };
+}
+
 function viewExams(){
   var exams = sortedExams();
   var g = gestAge(todayStr());
@@ -1865,10 +2476,11 @@ function viewExams(){
 
   /* 记录列表 */
   if(!exams.length){
-    html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         +  '<p>还没有产检记录<br>每次检查完顺手记一下，报告就不会丢</p>'
-         +  '<button class="btn btn-ghost" data-act="add-exam">新增产检记录</button>'
-         + '</div></div>';
+    html += emptyCard({
+      title: '还没有产检记录',
+      desc: '每次检查完顺手记一下，报告就不会丢',
+      action: { label: '新增产检记录', act: 'add-exam' }
+    });
   }else{
     exams.forEach(function(e){
       var g2 = gestAge(e.date);
@@ -1880,7 +2492,8 @@ function viewExams(){
            +           (e.result === 'ok' ? '正常' : e.result === 'warn' ? '需复查' : '异常') + '</span>' : '')
            +       '</div>'
            +       '<div class="item-sub">' + e.date + ' · ' + fmtWeek(g2)
-           +         (e.hospital ? ' · ' + esc(e.hospital) : '') + '</div>'
+           +         (e.hospital ? ' · ' + esc(e.hospital) : '')
+           +         (e.fee ? ' · ' + esc(feeText(e)) : '') + '</div>'
            +     '</div>'
            +     '<div class="item-ops">'
            +       '<button class="icon-btn" data-act="view-exam" data-id="' + e.id + '" title="详情">详情</button>'
@@ -1889,7 +2502,11 @@ function viewExams(){
       if(e.items && e.items.length){
         var parts = [];
         e.items.forEach(function(it){
-          if(it.v) parts.push(esc(it.n) + ' ' + esc(it.v) + (it.u ? esc(it.u) : ''));
+          if(!it.v) return;
+          var txt = esc(it.n) + ' ' + esc(it.v) + (it.u ? esc(it.u) : '');
+          var r = refCheck(it.n, it.v);
+          /* 超出参考区间的项在列表里直接标色，一眼能看到 */
+          parts.push(r && r.out ? '<span class="ref-out">' + txt + '</span>' : txt);
         });
         if(parts.length){
           html += '<div class="tl-items" style="padding:8px 0 0;border-top:1px dashed var(--line);margin-top:10px">'
@@ -1945,6 +2562,7 @@ function tlFiltered(evs){
 function tlItemHtml(ev){
   var cls = ev.kind === 'lab' ? 'mint'
           : ev.kind === 'weight' ? 'amber'
+          : ev.kind === 'feeling' ? 'felt'
           : (ev.badgeCls === 'warn' ? 'amber' : '');
   return '<div class="tl-item ' + cls + '" data-kind="' + ev.kind + '" data-id="' + esc(ev.id) + '">'
        +   '<div class="tl-date">' + fmtCN(ev.date) + ' · ' + fmtWeek(gestAge(ev.date)) + '</div>'
@@ -1966,14 +2584,17 @@ function tlListHtml(){
 
   if(!evs.length){
     if(!all.length){
-      return '<div class="card"><div class="empty"><div class="ico">◌</div>'
-           + '<p>时间线还是空的<br>记录血值或产检后会自动排进来</p>'
-           + '<button class="btn btn-ghost" data-act="add-lab">记录血值</button>'
-           + '</div></div>';
+      return emptyCard({
+        title: '时间线还是空的',
+        desc: '记录血值、产检或身体感受后会自动排进来',
+        action: { label: '记录血值', act: 'add-lab' }
+      });
     }
-    return '<div class="card"><div class="empty"><div class="ico">◌</div>'
-         + '<p>没有符合条件的记录<br>换个关键词，或切回「全部」</p>'
-         + '</div></div>';
+    return emptyCard({
+      title: '没有符合条件的记录',
+      desc: '换个关键词，或切回「全部」',
+      action: { label: '清除筛选', act: 'tl-reset' }
+    });
   }
 
   /* 倒序事件流里同月记录是连续的，一趟即可分组 */
@@ -2005,7 +2626,7 @@ function renderTlList(){
 
 function viewTimeline(){
   var evs = allEvents();
-  var counts = { all: evs.length, lab: 0, weight: 0, exam: 0 };
+  var counts = { all: evs.length, lab: 0, weight: 0, exam: 0, feeling: 0 };
   evs.forEach(function(ev){ counts[ev.kind] = (counts[ev.kind] || 0) + 1; });
 
   var html = '<div class="sec-title"><h3>孕期时间线</h3>'
@@ -2014,7 +2635,7 @@ function viewTimeline(){
 
   if(!evs.length) return html + tlListHtml();
 
-  var chips = [['all','全部'], ['lab','血值'], ['weight','体重'], ['exam','产检']];
+  var chips = [['all','全部'], ['lab','血值'], ['weight','体重'], ['exam','产检'], ['feeling','感受']];
   html += '<div class="tl-filter">';
   chips.forEach(function(c){
     html += '<button class="tl-chip' + (tlFilter === c[0] ? ' on' : '') + '"'
@@ -2028,7 +2649,7 @@ function viewTimeline(){
        +     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"></circle><path d="M20 20l-4.6-4.6"></path></svg>'
        +   '</span>'
        +   '<input class="tl-search" id="tlSearch" type="text" inputmode="search"'
-       +     ' autocomplete="off" placeholder="搜索医院、备注、指标名" value="' + esc(tlQuery) + '">'
+       +     ' autocomplete="off" placeholder="搜索医院、备注、指标名、感受" value="' + esc(tlQuery) + '">'
        +   (tlQuery ? '<button class="tl-search-clear" data-act="tl-clear" aria-label="清空关键词">✕</button>' : '')
        + '</div>';
 
@@ -2038,7 +2659,13 @@ function viewTimeline(){
 
 /* ---------------- 长按：记录快捷操作 ---------------- */
 function findRecord(kind, id){
-  var arr = kind === 'lab' ? state.labs : kind === 'weight' ? state.weights : state.exams;
+  var arr;
+  if(kind === 'feeling'){
+    arr = state.logs || [];
+    for(var k = 0; k < arr.length; k++){ if(arr[k].id === id) return arr[k]; }
+    return null;
+  }
+  arr = kind === 'lab' ? state.labs : kind === 'weight' ? state.weights : state.exams;
   for(var i = 0; i < arr.length; i++){ if(arr[i].id === id) return arr[i]; }
   return null;
 }
@@ -2047,8 +2674,13 @@ function openTlActions(kind, id){
   var rec = findRecord(kind, id);
   if(!rec) return;
 
-  var label = kind === 'lab' ? '血值记录' : kind === 'weight' ? '体重记录' : typeLabel(rec.type);
-  var kindLabel = kind === 'lab' ? '血值' : kind === 'weight' ? '体重' : '产检';
+  var label = kind === 'lab' ? '血值记录'
+            : kind === 'weight' ? '体重记录'
+            : kind === 'feeling' ? '身体感受'
+            : typeLabel(rec.type);
+  var kindLabel = kind === 'lab' ? '血值' : kind === 'weight' ? '体重' : kind === 'feeling' ? '感受' : '产检';
+  /* 感受一天一条，不提供「按这天再记一条」 */
+  var canDup = kind !== 'feeling';
 
   var body = '<div class="opt-info"><b>' + esc(label) + '</b>'
            +   '<span>' + esc(fmtCN(rec.date)) + ' · ' + esc(fmtWeek(gestAge(rec.date))) + '</span>'
@@ -2056,14 +2688,16 @@ function openTlActions(kind, id){
            + '<div class="opt-list">'
            +   '<button class="opt-card" data-act="tl-edit" data-kind="' + kind + '" data-id="' + esc(id) + '">'
            +     '<span class="dot"></span><span class="opt-main"><b>编辑这条记录</b>'
-           +       '<span class="opt-sub">修改日期、数值、备注' + (kind === 'exam' ? '与照片' : '') + '</span></span>'
+           +       '<span class="opt-sub">' + (kind === 'feeling' ? '修改分数与备注' : '修改日期、数值、备注' + (kind === 'exam' ? '与照片' : '')) + '</span></span>'
            +     '<span class="opt-go">›</span>'
            +   '</button>'
-           +   '<button class="opt-card" data-act="tl-dup" data-kind="' + kind + '" data-id="' + esc(id) + '">'
-           +     '<span class="dot mint"></span><span class="opt-main"><b>按这天再记一条</b>'
-           +       '<span class="opt-sub">沿用 ' + esc(fmtCN(rec.date)) + ' 作为日期，内容留空重填</span></span>'
-           +     '<span class="opt-go">›</span>'
-           +   '</button>'
+           +   (canDup
+             ? '<button class="opt-card" data-act="tl-dup" data-kind="' + kind + '" data-id="' + esc(id) + '">'
+             +   '<span class="dot mint"></span><span class="opt-main"><b>按这天再记一条</b>'
+             +     '<span class="opt-sub">沿用 ' + esc(fmtCN(rec.date)) + ' 作为日期，内容留空重填</span></span>'
+             +   '<span class="opt-go">›</span>'
+             + '</button>'
+             : '')
            +   '<button class="opt-card" data-act="tl-del" data-kind="' + kind + '" data-id="' + esc(id) + '">'
            +     '<span class="dot" style="background:var(--danger)"></span><span class="opt-main"><b>删除这条' + kindLabel + '记录</b>'
            +       '<span class="opt-sub">删除后无法恢复' + (kind === 'exam' ? '，报告照片一并移除' : '') + '</span></span>'
@@ -2083,6 +2717,7 @@ function openRecordForm(kind, id, asCopy){
   setTimeout(function(){
     if(kind === 'lab')          asCopy ? openLabForm(null, rec.date)    : openLabForm(rec);
     else if(kind === 'weight')  asCopy ? openWeightForm(null, rec.date) : openWeightForm(rec);
+    else if(kind === 'feeling') openFeelingForm(rec.date);
     else                        asCopy ? openExamForm(null, rec.type, rec.date) : openExamForm(rec, null);
   }, 140);
 }
@@ -2334,11 +2969,29 @@ function viewSettings(){
   /* 统计报告照片数量与占用空间 */
   var ps = photoStats();
   var imgCount = ps.count, imgSize = fmtSize(ps.bytes);
+  var feeSum = feeSummary();
+
+  /* 备份新鲜度：从没导出过、或距上次导出超过 30 天时温和提醒（有记录才提示） */
+  var lastExportAt = (state.backupMeta && +state.backupMeta.lastExportAt) || 0;
+  var recCount = state.labs.length + state.weights.length + state.exams.length + (state.logs || []).length;
+  var sinceDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / DAY) : -1;
+  if(recCount > 0 && (!lastExportAt || sinceDays >= 30)){
+    html += '<div class="card nudge">'
+         +   '<b>' + (lastExportAt ? '距上次备份已 ' + sinceDays + ' 天' : '还没有导出过备份') + '</b>'
+         +   '<p>记录只存在这台设备上，换机、清理或误删都可能丢失，建议现在导出一份。</p>'
+         +   '<button class="btn btn-primary btn-block" data-act="export-json">立即备份</button>'
+         + '</div>';
+  }
 
   html += '<div class="card">'
        +   '<div class="set-row"><span class="k">血值记录</span><span class="v">' + state.labs.length + ' 条</span></div>'
        +   '<div class="set-row"><span class="k">体重记录</span><span class="v">' + state.weights.length + ' 条</span></div>'
        +   '<div class="set-row"><span class="k">产检记录</span><span class="v">' + state.exams.length + ' 条</span></div>'
+       +   '<div class="set-row"><span class="k">产检费用</span><span class="v">' + feeSum.total.toFixed(2) + ' 元</span></div>'
+       +   '<div class="set-row"><span class="k">其中自费</span><span class="v">' + feeSum.self.toFixed(2) + ' 元</span></div>'
+       +   '<div class="set-row"><span class="k">补剂打卡</span><span class="v">' + Object.keys(state.supplements.days || {}).length + ' 天</span></div>'
+       +   '<div class="set-row"><span class="k">身体感受</span><span class="v">' + feelingRecords().length + ' 条</span></div>'
+       +   '<div class="set-row"><span class="k">待产包</span><span class="v">' + bagProgress().done + ' / ' + bagProgress().total + ' 项</span></div>'
        +   '<div class="set-row"><span class="k">报告照片</span><span class="v">' + imgCount + ' 张 · ' + imgSize + '</span></div>'
        +   '<div class="set-actions" style="margin-top:14px">'
        +     '<button class="btn btn-ghost" data-act="export-json">导出备份</button>'
@@ -2346,7 +2999,22 @@ function viewSettings(){
        +     '<button class="btn btn-ghost" data-act="export-csv">导出表格</button>'
        +     '<button class="btn btn-danger" data-act="clear-all">清空数据</button>'
        +   '</div>'
-       +   '<p class="placeholder-note" style="margin-top:10px">点「导出备份」会先让你选：轻量备份只含文字与指标（几十 KB），换机搬家才连报告照片一起打包。</p>'
+       +   '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="export-photos">导出报告照片到相册</button>'
+       +   '<p class="placeholder-note" style="margin-top:10px">点「导出备份」会先让你选：轻量备份只含文字与指标（几十 KB），换机搬家才连报告照片一起打包。'
+       +     (lastExportAt ? '上次备份：' + new Date(lastExportAt).toLocaleDateString('zh-CN') + '。' : '')
+       +   '</p>'
+       + '</div>';
+
+  /* 显示：字号三档，偏好只存本机，不进备份 */
+  html += '<div class="sec-title"><h3>显示</h3></div>';
+  html += '<div class="card">'
+       +   '<div class="set-row"><span class="k">字号</span><span class="v">' + FONT_LABELS[fontLevel] + '</span></div>'
+       +   '<div class="seg-tabs" style="margin-top:12px">'
+       +     FONT_LABELS.map(function(lbl, i){
+               return '<button data-act="set-font" data-v="' + i + '" class="' + (i === fontLevel ? 'active' : '') + '">' + lbl + '</button>';
+             }).join('')
+       +   '</div>'
+       +   '<p class="placeholder-note" style="margin-top:10px">调大后正文、卡片和表单一起放大；偏好只存本机，不会写进备份。</p>'
        + '</div>';
 
   html += '<p class="placeholder-note">所有数据只保存在这台设备上，不会上传到任何服务器。换手机或清理数据前，先「导出备份」，之后用「导入备份」恢复。轻量备份不含报告照片；整包搬家请在「导出备份」弹窗里选「换机搬家 · 含原图」。<br><br>'
@@ -2404,7 +3072,10 @@ function allEvents(){
   state.exams.forEach(function(e){
     var parts = [];
     (e.items || []).forEach(function(it){
-      if(it.v) parts.push(esc(it.n) + ' ' + esc(it.v) + (it.u ? esc(it.u) : ''));
+      if(!it.v) return;
+      var txt = esc(it.n) + ' ' + esc(it.v) + (it.u ? esc(it.u) : '');
+      var r = refCheck(it.n, it.v);
+      parts.push(r && r.out ? '<span class="ref-out">' + txt + '</span>' : txt);
     });
     out.push({
       kind: 'exam',
@@ -2441,6 +3112,27 @@ function allEvents(){
       badge: '',
       badgeCls: '',
       text: ['体重', w.kg, w.note].join(' ')
+    });
+  });
+
+  /* 身体感受：一天一条，来自 logs 流水 */
+  (state.logs || []).forEach(function(rec){
+    if(rec.kind !== 'feeling') return;
+    var p = feelingPayload(rec);
+    var sum = [];
+    FEEL_FIELDS.forEach(function(f){ if(p[f.k]) sum.push(f.label + ' ' + p[f.k]); });
+    out.push({
+      kind: 'feeling',
+      id: rec.id,
+      date: rec.date,
+      created: rec.created || 0,
+      title: '身体感受',
+      summary: sum.join(' · ') || '仅文字记录',
+      detail: '',
+      note: p.note || '',
+      badge: '',
+      badgeCls: '',
+      text: ['身体感受', '感受'].concat(sum).join(' ') + ' ' + (p.note || '')
     });
   });
 
@@ -3056,6 +3748,131 @@ var sheetSubmit = null;
 var confirmCb = null;
 var confirmCancelCb = null;
 
+/* ---------------- 补剂打卡（日常清单，按天勾选） ---------------- */
+/**
+ * 取某天已勾选的补剂 id 列表。
+ * @param {string} dateStr 'YYYY-MM-DD'
+ * @returns {Array<string>} 没有记录时返回空数组
+ */
+function supIdsOf(dateStr){
+  var days = state.supplements.days || {};
+  var list = days[dateStr];
+  return Array.isArray(list) ? list : [];
+}
+
+/**
+ * 连续打卡天数。
+ * 今天还没勾选时从昨天开始数——白天没打卡不算断，避免早上就看到「连续 0 天」。
+ * @returns {number} 连续天数
+ */
+function supStreak(){
+  var d = todayStr();
+  if(!supIdsOf(d).length) d = n2d(d2n(d) - DAY);
+  var n = 0;
+  while(supIdsOf(d).length){
+    n++;
+    d = n2d(d2n(d) - DAY);
+  }
+  return n;
+}
+
+/** 近 7 天打卡圆点（含今天），填充表示当天有勾选 */
+function supWeekHtml(){
+  var html = '';
+  for(var i = 6; i >= 0; i--){
+    var d = n2d(d2n(todayStr()) - i * DAY);
+    var on = supIdsOf(d).length > 0;
+    var p = d.split('-');
+    html += '<div class="sup-day' + (on ? ' on' : '') + (i === 0 ? ' today' : '') + '">'
+         +   '<i>' + (on ? '✓' : '') + '</i>' + (+p[1]) + '/' + (+p[2])
+         + '</div>';
+  }
+  return html;
+}
+
+/** 补剂弹层内容：今日进度 + 近 7 天 + 清单勾选 + 新增入口 */
+function supBodyHtml(){
+  var items = state.supplements.items || [];
+  var ids = supIdsOf(todayStr());
+  var hit = items.filter(function(it){ return ids.indexOf(it.id) >= 0; }).length;
+  var total = items.length;
+  var pct = total ? Math.round(hit / total * 100) : 0;
+
+  var html = '<div class="card" style="margin:0 0 12px">'
+    + '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">'
+    +   '<b style="font-size:14px">今日 ' + hit + ' / ' + total + '</b>'
+    +   '<span style="font-size:13px;color:var(--mint)">连续 ' + supStreak() + ' 天</span>'
+    + '</div>'
+    + '<div class="hero-bar" style="background:var(--mint-soft)"><i style="width:' + pct + '%;background:var(--mint)"></i></div>'
+    + '<div class="sup-week">' + supWeekHtml() + '</div>'
+    + '</div>';
+
+  if(!total){
+    html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
+      + '<p>还没有补剂<br>在下面输入名称，添加第一种</p></div></div>';
+  }else{
+    html += '<div class="card" style="padding-top:4px;padding-bottom:4px"><div class="list">';
+    items.forEach(function(it){
+      var on = ids.indexOf(it.id) >= 0;
+      html += '<div class="item" data-act="sup-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer">'
+        +   '<span class="dot ' + (on ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
+        +   '<div class="item-main"><div class="item-title"><b style="'
+        +     (on ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(it.name) + '</b></div></div>'
+        +   '<div class="item-ops">'
+        +     '<span class="ck' + (on ? ' on' : '') + '" aria-hidden="true"></span>'
+        +     '<button class="icon-btn" data-act="sup-del" data-id="' + esc(it.id) + '" title="删除">删</button>'
+        +   '</div>'
+        + '</div>';
+    });
+    html += '</div></div>';
+  }
+
+  html += '<div class="sup-add">'
+    +   '<input class="input" id="supName" maxlength="12" placeholder="添加补剂，如 维生素D">'
+    +   '<button class="btn btn-ghost btn-mini" data-act="sup-add">添加</button>'
+    + '</div>'
+    + '<p class="hint">只记录今天有没有吃，不涉及剂量与用药建议；补什么、补多少请按医生嘱咐。</p>';
+  return html;
+}
+
+/** 打开补剂打卡弹层 */
+function openSupplementSheet(){
+  openSheet('补剂打卡', supBodyHtml(),
+    '<button class="btn btn-primary btn-block" data-act="close-sheet">完成</button>');
+}
+
+/** 局部刷新弹层内容：勾选 / 新增后不关弹层，并保留滚动位置 */
+function refreshSupplementSheet(){
+  var body = $('#sheetBody');
+  if(!body) return;
+  var sc = body.scrollTop;
+  body.innerHTML = supBodyHtml();
+  body.scrollTop = sc;
+}
+
+/**
+ * 快速记录面板：从底部加号打开，汇总日常与孕晚期常用入口。
+ * 尚未实现的项先提示开发中，功能上线后把 v 值接到对应表单即可。
+ */
+function openQuickSheet(){
+  var items = [
+    { v:'lab',         label:'血值',    sub:'HCG · 孕酮',        color:'var(--mint)' },
+    { v:'weight',      label:'体重',    sub:'今日体重',          color:'#c98a4b' },
+    { v:'exam',        label:'产检',    sub:'报告与指标',        color:'var(--brand)' },
+    { v:'feeling',     label:'身体感受', sub:'恶心 · 睡眠 · 情绪', color:'#8b8fd6' },
+    { v:'supplement',  label:'补剂',    sub:'叶酸 · 铁 · 钙',    color:'#c98a4b' },
+    { v:'bag',         label:'备产包',  sub:'入院清单',          color:'#7d9fc7' }
+  ];
+  var body = '<div class="quick-grid">' + items.map(function(it){
+    return '<button class="quick-item" data-act="quick-pick" data-v="' + it.v + '">'
+      +  '<span class="dot" style="background:' + it.color + '"></span>'
+      +  '<span class="qm"><b>' + it.label + '</b><small>' + it.sub + '</small></span>'
+      +  '</button>';
+  }).join('') + '</div>';
+  openSheet('快速记录', body,
+    '<button class="btn btn-ghost btn-block" data-act="close-sheet">取消</button>');
+}
+
 function openSheet(title, bodyHtml, footHtml){
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = bodyHtml;
@@ -3415,6 +4232,266 @@ function openProfileForm(){
 }
 
 /* ==================================================================
+   9.5 表单：医院 / 医生信息卡
+   ================================================================== */
+/**
+ * 医院信息卡表单：医院、医生、科室楼层、急诊电话、停车路线、备注。
+ * 全部选填；电话只做格式粗校验，保存后由信息卡提供一键拨号。
+ */
+function openHospitalForm(){
+  var h = state.hospitalCard || {};
+
+  var body = ''
+    + '<div class="field"><label>医院名称</label>'
+    +   '<input class="input" id="hHospital" maxlength="30" placeholder="如：市妇幼保健院" value="' + esc(h.hospital) + '"></div>'
+    + '<div class="grid2">'
+    +   '<div class="field"><label>主治医生</label>'
+    +     '<input class="input" id="hDoctor" maxlength="20" placeholder="如：李医生" value="' + esc(h.doctor) + '"></div>'
+    +   '<div class="field"><label>科室 / 楼层</label>'
+    +     '<input class="input" id="hDept" maxlength="20" placeholder="如：产科 3 楼" value="' + esc(h.dept) + '"></div>'
+    + '</div>'
+    + '<div class="field"><label>急诊 / 科室电话</label>'
+    +   '<input class="input" type="tel" inputmode="tel" id="hPhone" maxlength="20" placeholder="如：0371-12345678" value="' + esc(h.phone) + '"></div>'
+    + '<div class="field"><label>停车 / 路线备注</label>'
+    +   '<input class="input" id="hParking" maxlength="40" placeholder="如：从东门进，车位在地下一层" value="' + esc(h.parking) + '"></div>'
+    + '<div class="field"><label>其他备注</label>'
+    +   '<textarea id="hNote" placeholder="如：建档在 2 号窗口，需带身份证">' + esc(h.note || '') + '</textarea></div>'
+    + '<p class="hint">保存后可在「医院信息」里一键拨号；信息只存在本机，不会上传。</p>';
+
+  openSheet('医院信息', body,
+    '<button class="btn btn-primary btn-block" data-act="save-hospital">保存</button>');
+
+  sheetSubmit = function(){
+    var phone = $('#hPhone').value.trim();
+    if(phone && !/^[0-9+\-\s()]{5,20}$/.test(phone)){
+      toast('电话格式看起来不对，请检查');
+      return false;
+    }
+    state.hospitalCard = {
+      hospital: $('#hHospital').value.trim(),
+      doctor:   $('#hDoctor').value.trim(),
+      dept:     $('#hDept').value.trim(),
+      phone:    phone,
+      parking:  $('#hParking').value.trim(),
+      note:     $('#hNote').value.trim()
+    };
+    saveState();
+    render();
+    toast('已保存');
+    return true;
+  };
+}
+
+/* ==================================================================
+   9.6 表单：待产包自定义条目
+   ================================================================== */
+/** 待产包添加时的当前分类（弹层内交互用） */
+var bagCat = 'doc';
+
+/** 添加自定义待产包物品：名称 + 分类 */
+function openBagForm(){
+  bagCat = 'doc';
+  var seg = '<div class="bag-seg">';
+  BAG_CATS.forEach(function(c){
+    seg += '<button type="button" data-act="bag-cat" data-v="' + c.k + '" class="' + (c.k === bagCat ? 'on' : '') + '">' + c.name + '</button>';
+  });
+  seg += '</div>';
+
+  var body = ''
+    + '<div class="field"><label class="req">物品名称</label>'
+    +   '<input class="input" id="bagName" maxlength="20" placeholder="如：吸奶器"></div>'
+    + '<div class="field"><label>放到哪个分类</label>' + seg + '</div>'
+    + '<p class="hint">自定义条目会一起进备份；预设条目不可删除，没勾选也不影响使用。</p>';
+
+  openSheet('添加待产包物品', body,
+    '<button class="btn btn-primary btn-block" data-act="save-bag">添加</button>');
+
+  sheetSubmit = function(){
+    var name = $('#bagName').value.trim();
+    if(!name){ toast('请输入物品名称'); return false; }
+    var dup = false;
+    BAG_CATS.forEach(function(c){
+      bagListFor(c.k).forEach(function(it){ if(it.name === name) dup = true; });
+    });
+    if(dup){ toast('清单里已经有这一项了'); return false; }
+    state.deliveryBag.custom.push({ id: 'bag-custom-' + uid(), name: name, cat: bagCat });
+    saveState();
+    render();
+    toast('已添加');
+    return true;
+  };
+}
+
+/* ==================================================================
+   9.7 身体感受（logs 流水，一天一条）
+   ================================================================== */
+/** 全部身体感受记录，按日期倒序 */
+function feelingRecords(){
+  return (state.logs || []).filter(function(x){ return x.kind === 'feeling'; })
+    .sort(function(a, b){ return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+}
+
+/** 取某天的身体感受记录，没有返回 null */
+function feelingOf(dateStr){
+  var arr = state.logs || [];
+  for(var i = 0; i < arr.length; i++){
+    if(arr[i].kind === 'feeling' && arr[i].date === dateStr) return arr[i];
+  }
+  return null;
+}
+
+/**
+ * 把 payload 归一化成固定五项分值 + 备注。
+ * 兼容 payload 为对象或 JSON 字符串两种形态（老库兜底）。
+ * @param {Object} rec 流水记录
+ * @returns {Object} {nausea, vomit, swelling, sleep, mood, note}
+ */
+function feelingPayload(rec){
+  var p = (rec && rec.payload) || {};
+  if(typeof p === 'string'){
+    try{ p = JSON.parse(p); }catch(e){ p = {}; }
+  }
+  var out = {};
+  FEEL_FIELDS.forEach(function(f){
+    var v = parseInt(p[f.k], 10);
+    out[f.k] = (v >= 1 && v <= 5) ? v : 0;
+  });
+  out.note = String(p.note || '');
+  return out;
+}
+
+/** 把 'YYYY-MM-DD' 变成当天中午的 Date，避免时区把日期挪一天 */
+function noonOf(dateStr){
+  var p = String(dateStr).split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0);
+}
+
+/** 指标页第三分段：身体感受列表（含最近一次摘要） */
+function viewFeelingPane(){
+  var list = feelingRecords();
+  var html = '<div class="sec-title"><h3>身体感受</h3>'
+           +   '<button class="link" data-act="add-feeling">＋ 记录</button></div>';
+
+  if(!list.length){
+    return html
+      + emptyCard({
+          title: '还没有感受记录',
+          desc: '恶心、呕吐、水肿、睡眠、情绪各打 1–5 分，一天一条',
+          action: { label: '记录今天的感觉', act: 'add-feeling' }
+        })
+      + '<p class="placeholder-note">只记录自己的感受，不作任何判断；持续不适请咨询医生。</p>';
+  }
+
+  var last = feelingPayload(list[0]);
+  var lastTags = '';
+  FEEL_FIELDS.forEach(function(f){
+    if(last[f.k]) lastTags += '<span class="feel-tag">' + f.label + ' ' + last[f.k] + '</span>';
+  });
+  html += '<div class="card" style="margin-bottom:12px">'
+       +   '<div class="item-sub" style="margin:0 0 6px">最近一次 · ' + esc(fmtCN(list[0].date))
+       +     ' · ' + esc(fmtWeek(gestAge(list[0].date))) + '</div>'
+       +   '<div class="feel-tags" style="margin-top:0">' + (lastTags || '<span class="feel-tag">仅文字记录</span>') + '</div>'
+       +   (last.note ? '<div class="item-note">' + esc(last.note) + '</div>' : '')
+       + '</div>';
+
+  html += '<div class="card"><div class="list">';
+  list.slice(0, 30).forEach(function(rec){
+    var p = feelingPayload(rec);
+    var tags = '';
+    FEEL_FIELDS.forEach(function(f){
+      if(p[f.k]) tags += '<span class="feel-tag">' + f.label + ' ' + p[f.k] + '</span>';
+    });
+    html += '<div class="item" data-act="edit-feeling" data-date="' + esc(rec.date) + '" style="cursor:pointer">'
+      +     '<div class="item-main">'
+      +       '<div class="item-title"><b>' + esc(fmtCN(rec.date)) + '</b>'
+      +         '<span class="badge mute">' + esc(fmtWeek(gestAge(rec.date))) + '</span></div>'
+      +       (tags ? '<div class="feel-tags">' + tags + '</div>' : '')
+      +       (p.note ? '<div class="item-note">' + esc(p.note) + '</div>' : '')
+      +     '</div>'
+      +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3)">›</span></div>'
+      +   '</div>';
+  });
+  html += '</div></div>';
+  if(list.length > 30) html += '<p class="placeholder-note">只显示最近 30 条。</p>';
+  return html;
+}
+
+/**
+ * 身体感受表单：日期 + 五项 1–5 分 + 一句话。
+ * 同一天已有记录时进入编辑态（可删除），避免一天多条难以回看。
+ * @param {string} [dateStr] 指定日期，默认今天
+ */
+function openFeelingForm(dateStr){
+  var date = dateStr || todayStr();
+  var exist = feelingOf(date);
+  var p = exist ? feelingPayload(exist) : {};
+  feelPick = {};
+  FEEL_FIELDS.forEach(function(f){ feelPick[f.k] = p[f.k] || 0; });
+
+  var body = '<div class="field"><label class="req">日期</label>'
+    + '<input class="input pick-field" id="feelDate" readonly value="' + esc(date) + '" data-act="pick-date" data-target="feelDate"></div>';
+
+  FEEL_FIELDS.forEach(function(f){
+    var vals = '';
+    for(var v = 1; v <= 5; v++){
+      vals += '<button type="button" class="feel-v' + (feelPick[f.k] === v ? ' on' : '') + '"'
+           +  ' data-act="feel-score" data-k="' + f.k + '" data-v="' + v + '">' + v + '</button>';
+    }
+    body += '<div class="feel-row" data-row="' + f.k + '">'
+         +   '<label>' + f.label + '</label>'
+         +   '<div class="feel-scale"><div class="feel-vals">' + vals + '</div>'
+         +     '<div class="feel-ends"><span>' + f.low + '</span><span>' + f.high + '</span></div>'
+         +   '</div>'
+         + '</div>';
+  });
+
+  body += '<div class="field" style="margin-top:4px"><label>一句话备注</label>'
+       +   '<textarea id="feelNote" maxlength="80" placeholder="如：早上吐了两次，下午补觉 2 小时">' + esc(p.note || '') + '</textarea></div>'
+       + '<p class="hint">只用于自己回看趋势，不作判断。恶心 / 呕吐 / 水肿：5 = 最重；睡眠 / 情绪：5 = 最好。'
+       +   '持续不适请咨询医生。再点一次已选分数可取消。</p>';
+
+  var foot = exist
+    ? '<div style="display:flex;gap:10px">'
+      + '<button class="btn btn-ghost" style="flex:1" data-act="feel-del" data-id="' + esc(exist.id) + '">删除</button>'
+      + '<button class="btn btn-primary" style="flex:1" data-act="save-feeling">保存修改</button>'
+      + '</div>'
+    : '<button class="btn btn-primary btn-block" data-act="save-feeling">保存记录</button>';
+
+  openSheet(exist ? '编辑身体感受' : '记录身体感受', body, foot);
+
+  sheetSubmit = function(){
+    var d = $('#feelDate').value;
+    if(!d){ toast('请选择日期'); return false; }
+    var note = $('#feelNote').value.trim();
+    var hasScore = false;
+    FEEL_FIELDS.forEach(function(f){ if(feelPick[f.k]) hasScore = true; });
+    if(!hasScore && !note){ toast('至少打一项分，或写一句备注'); return false; }
+
+    var other = feelingOf(d);
+    if(other && (!exist || other.id !== exist.id)){
+      toast('这天已经有一条了，请在列表里点开编辑');
+      return false;
+    }
+
+    var payload = { note: note };
+    FEEL_FIELDS.forEach(function(f){ if(feelPick[f.k]) payload[f.k] = feelPick[f.k]; });
+
+    if(exist){
+      patchLog({
+        id: exist.id, kind: 'feeling', date: d,
+        minute: exist.minute || 0, payload: payload, created: exist.created || Date.now()
+      });
+    }else{
+      if(!addLog('feeling', payload, noonOf(d))) return false;
+    }
+
+    render();
+    toast(exist ? '已更新' : '已记录');
+    return true;
+  };
+}
+
+/* ==================================================================
    10. 表单：血值记录
    ================================================================== */
 function openLabForm(lab, presetDate){
@@ -3570,6 +4647,16 @@ function openExamForm(exam, presetType, presetDate){
     +   '<select id="exType">' + opts + '</select></div>'
     + '<div class="field"><label>医院 / 科室</label>'
     +   '<input class="input" id="exHospital" placeholder="如：市妇幼 产科门诊" value="' + esc(d.hospital || '') + '"></div>'
+    + '<div class="grid2">'
+    +   '<div class="field"><label>本次费用（元）</label>'
+    +     '<input class="input" id="exFee" inputmode="decimal" placeholder="如：235.5" value="' + esc(d.fee || '') + '"></div>'
+    +   '<div class="field"><label>费用类型</label>'
+    +     '<div class="seg">'
+    +       '<label><input type="radio" name="feeType" value="self"' + (d.feeType === 'self' ? ' checked' : '') + '><span>自费</span></label>'
+    +       '<label><input type="radio" name="feeType" value="insurance"' + (d.feeType === 'insurance' ? ' checked' : '') + '><span>医保</span></label>'
+    +       '<label><input type="radio" name="feeType" value=""' + (!d.feeType ? ' checked' : '') + '><span>未记</span></label>'
+    +     '</div></div>'
+    + '</div>'
     + '<div class="field"><label>结果结论</label>'
     +   '<div class="seg">'
     +     '<label><input type="radio" name="res" value="ok"' + (d.result === 'ok' ? ' checked' : '') + '><span>正常</span></label>'
@@ -3625,6 +4712,15 @@ function openExamForm(exam, presetType, presetDate){
     var resEl = document.querySelector('input[name="res"]:checked');
     var result = resEl ? resEl.value : '';
 
+    var feeEl = $('#exFee');
+    var fee = feeEl ? feeEl.value.trim() : '';
+    if(fee && (!/^\d+(\.\d{1,2})?$/.test(fee) || parseFloat(fee) > 100000)){
+      toast('费用请填数字，最多两位小数');
+      return false;
+    }
+    var feeTypeEl = document.querySelector('input[name="feeType"]:checked');
+    var feeType = feeTypeEl ? feeTypeEl.value : '';
+
     var t = $('#exType').value;
 
     if(isEdit){
@@ -3632,6 +4728,8 @@ function openExamForm(exam, presetType, presetDate){
       exam.type = t;
       exam.hospital = $('#exHospital').value.trim();
       exam.result = result;
+      exam.fee = fee;
+      exam.feeType = feeType;
       exam.items = newItems;
       exam.note = $('#exNote').value.trim();
       exam.images = tempImages.slice();
@@ -3642,6 +4740,8 @@ function openExamForm(exam, presetType, presetDate){
         type: t,
         hospital: $('#exHospital').value.trim(),
         result: result,
+        fee: fee,
+        feeType: feeType,
         items: newItems,
         note: $('#exNote').value.trim(),
         images: tempImages.slice(),
@@ -3667,6 +4767,65 @@ function findType(key){
 }
 
 /* ---------- 产检详情 ---------- */
+/* ==================================================================
+   11.5 检查项参考范围（本地静态表，只标色、不下结论）
+   ================================================================== */
+/* 通用参考值：不同实验室、不同孕周会有差异，页面只据此提示「超出区间」，
+   不改写用户自己填的结论，也不生成任何医学判断。 */
+var REF_RANGES = [
+  { keys: ['血红蛋白', 'hb', 'hgb'],      low: 110, high: 150,  unit: 'g/L' },
+  { keys: ['白细胞', 'wbc'],              low: 3.5, high: 9.5,  unit: '×10⁹/L' },
+  { keys: ['血小板', 'plt'],              low: 100, high: 300,  unit: '×10⁹/L' },
+  { keys: ['空腹血糖', '空腹葡萄糖'],      low: 3.9, high: 5.1,  unit: 'mmol/L' },
+  { keys: ['1小时血糖', '服糖1小时', '餐后1小时'], low: null, high: 10.0, unit: 'mmol/L' },
+  { keys: ['2小时血糖', '服糖2小时', '餐后2小时'], low: null, high: 8.5,  unit: 'mmol/L' },
+  { keys: ['tsh', '促甲状腺素'],           low: 0.1, high: 4.0,  unit: 'mIU/L' },
+  { keys: ['ft4'],                        low: 12,  high: 22,   unit: 'pmol/L' },
+  { keys: ['alt', '谷丙转氨酶'],           low: 7,   high: 40,   unit: 'U/L' },
+  { keys: ['肌酐', 'cr'],                  low: 41,  high: 81,   unit: 'μmol/L' },
+  { keys: ['nt厚度', 'nt'],                low: null, high: 2.5, unit: 'mm' }
+];
+
+/** 名称规范化：去空格、转小写，便于和参考表键名匹配 */
+function refKeyOf(name){
+  return String(name || '').toLowerCase().replace(/[\s　]/g, '');
+}
+
+/**
+ * 指标与参考区间比对。
+ * @param {string} name 指标名（如「血红蛋白」）
+ * @param {string} value 用户填写的值，非数值直接跳过
+ * @returns {null|Object} 未收录返回 null；否则 {low, high, unit, out, dir}
+ */
+function refCheck(name, value){
+  var key = refKeyOf(name);
+  if(!key) return null;
+  var v = parseFloat(String(value).replace(/[<>≤≥]/g, ''));
+  if(isNaN(v)) return null;
+  for(var i = 0; i < REF_RANGES.length; i++){
+    var r = REF_RANGES[i];
+    for(var j = 0; j < r.keys.length; j++){
+      var k = refKeyOf(r.keys[j]);
+      if(key === k || key.indexOf(k) === 0){
+        var out = (r.low !== null && v < r.low) || (r.high !== null && v > r.high);
+        return {
+          low: r.low, high: r.high, unit: r.unit,
+          out: out,
+          dir: (r.high !== null && v > r.high) ? '偏高' : (r.low !== null && v < r.low) ? '偏低' : ''
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/** 参考区间文本：如「110–150 g/L」；只有上限时写「≤ 2.5 mm」 */
+function refRangeText(r){
+  if(r.low === null) return '≤ ' + r.high + (r.unit ? ' ' + r.unit : '');
+  if(r.high === null) return '≥ ' + r.low + (r.unit ? ' ' + r.unit : '');
+  return r.low + '–' + r.high + (r.unit ? ' ' + r.unit : '');
+}
+
 function openExamDetail(id){
   var e = null;
   for(var i = 0; i < state.exams.length; i++){
@@ -3680,17 +4839,29 @@ function openExamDetail(id){
     +   '<div class="set-row"><span class="k">检查项目</span><span class="v">' + esc(typeLabel(e.type)) + '</span></div>'
     +   '<div class="set-row"><span class="k">检查日期</span><span class="v">' + e.date + '　' + fmtWeek(g) + '</span></div>'
     +   '<div class="set-row"><span class="k">医院</span><span class="v">' + (e.hospital ? esc(e.hospital) : '—') + '</span></div>'
+    +   (e.fee ? '<div class="set-row"><span class="k">费用</span><span class="v">' + esc(feeText(e)) + '</span></div>' : '')
     +   '<div class="set-row"><span class="k">结论</span><span class="v">'
     +     (e.result === 'ok' ? '正常' : e.result === 'warn' ? '需复查' : e.result === 'bad' ? '异常' : '未判定') + '</span></div>'
     + '</div>';
 
   if(e.items && e.items.length){
     body += '<div class="sec-title" style="margin:18px 0 6px"><h3>检查指标</h3></div><div class="card" style="box-shadow:none;background:#fdfbfb;border:1px solid var(--line)">';
+    var anyRef = false;
     e.items.forEach(function(it){
+      var r = it.v ? refCheck(it.n, it.v) : null;
+      if(r) anyRef = true;
+      var valHtml = it.v ? esc(it.v) : '—';
+      if(r && r.out) valHtml = '<span class="ref-out">' + valHtml + (r.dir ? ' ' + r.dir : '') + '</span>';
       body += '<div class="set-row"><span class="k">' + esc(it.n) + '</span><span class="v">'
-            + (it.v ? esc(it.v) : '—') + (it.u ? ' ' + esc(it.u) : '') + '</span></div>';
+            + valHtml + (it.u ? ' ' + esc(it.u) : '')
+            + (r ? '<span class="ref-note">参考 ' + esc(refRangeText(r)) + '</span>' : '')
+            + '</span></div>';
     });
     body += '</div>';
+    if(anyRef){
+      body += '<p class="hint" style="margin-top:6px">参考区间为通用值，标色只表示超出该区间，不代表异常结论；'
+            + '不同实验室、不同孕周会有差异，请以报告单与医生为准。</p>';
+    }
   }
 
   if(e.note){
@@ -3764,6 +4935,8 @@ function examForBackup(e, withPhotos){
     type: e.type,
     hospital: e.hospital,
     result: e.result,
+    fee: e.fee || '',
+    feeType: e.feeType || '',
     items: e.items,
     note: e.note,
     created: e.created
@@ -3809,7 +4982,7 @@ function exportJson(withPhotos){
 
   var data = JSON.stringify({
     app: 'haoyun-journal',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     photos: withImg ? 'included' : 'excluded',
     profile: state.profile,
@@ -3817,15 +4990,37 @@ function exportJson(withPhotos){
     weights: state.weights,
     exams: state.exams.map(function(e){ return examForBackup(e, withImg); }),
     dadTasks: state.dadTasks,
-    birthGuide: state.birthGuide
+    birthGuide: state.birthGuide,
+    supplements: state.supplements,
+    hospitalCard: state.hospitalCard,
+    deliveryBag: state.deliveryBag,
+    backupMeta: state.backupMeta,
+    logs: state.logs || []
   }, null, 2);
 
   var name = '好孕日记备份-' + todayStr() + (withImg ? '-含照片' : '') + '.json';
 
   /* 原生层已保存时会自行提示，这里只在浏览器环境提示 */
-  if(!download(name, data, 'application/json')){
+  var handedToNative = download(name, data, 'application/json');
+  if(handedToNative){
+    /* App 内等原生回执：用户在系统「另存为」里取消，不算完成备份 */
+    var prevDone = window.__onNativeSaveDone;
+    window.__onNativeSaveDone = function(ok){
+      if(ok) markBackupExported();
+      if(prevDone) prevDone(ok);
+    };
+  }else{
+    markBackupExported();
     toast('备份已导出');
   }
+}
+
+/** 导出成功后记录时间戳，供设置页「备份新鲜度」提醒使用 */
+function markBackupExported(){
+  if(!state.backupMeta) state.backupMeta = { lastExportAt: 0 };
+  state.backupMeta.lastExportAt = Date.now();
+  saveState();
+  render();
 }
 
 /** 导出前先让用户选轻重：轻量备份 / 换机搬家（含原图） */
@@ -3927,7 +5122,7 @@ function importJson(file){
   reader.onload = function(){
     try{
       var d = JSON.parse(reader.result);
-      if(!d || (!d.labs && !d.exams && !d.weights && !d.profile)) throw new Error('格式不对');
+      if(!d || (!d.labs && !d.exams && !d.weights && !d.profile && !d.logs && !d.supplements && !d.hospitalCard && !d.deliveryBag)) throw new Error('格式不对');
       pendingImport = d;
 
       var hasPhotos = d.photos !== 'excluded' && (d.exams || []).some(function(e){
@@ -3935,7 +5130,9 @@ function importJson(file){
       });
       confirmSheet('导入备份',
         '将用备份内容覆盖当前记录：血值 ' + (d.labs || []).length + ' 条、体重 ' + (d.weights || []).length
-        + ' 条、产检 ' + (d.exams || []).length + ' 条。'
+        + ' 条、产检 ' + (d.exams || []).length + ' 条'
+        + (Array.isArray(d.logs) && d.logs.length ? '、流水 ' + d.logs.length + ' 条' : '')
+        + '。'
         + (hasPhotos
             ? '备份内含报告照片，会一并恢复。'
             : '备份不含报告照片（导出时已排除）。本机同一记录的已有照片会保留，但换设备后原图无法恢复。'),
@@ -3971,6 +5168,13 @@ function doImport(){
   /* 兼容旧备份：没有新字段时置空，不报错 */
   state.dadTasks   = (d.dadTasks && typeof d.dadTasks === 'object') ? d.dadTasks : {};
   state.birthGuide = (d.birthGuide && typeof d.birthGuide === 'object') ? d.birthGuide : {};
+  state.supplements  = normalizeSupplements(d.supplements);
+  state.hospitalCard = normalizeHospitalCard(d.hospitalCard);
+  state.deliveryBag  = normalizeDeliveryBag(d.deliveryBag);
+  /* 导入不视为一次导出：保留备份里带来的时间戳，没有就置 0，由提醒兜底 */
+  state.backupMeta   = { lastExportAt: (d.backupMeta && +d.backupMeta.lastExportAt) || 0 };
+  /* 高频流水整表替换：只动 logs 表，不混进整份保存 */
+  replaceLogsState(Array.isArray(d.logs) ? d.logs : []);
 
   /* 备份里的照片是 dataURL：导入时立即落盘，避免之后每次保存都重复搬运 */
   state.exams.forEach(function(e){
@@ -4000,6 +5204,8 @@ function normalizeExam(e){
     type: e.type || 'other',
     hospital: e.hospital || '',
     result: e.result || '',
+    fee: e.fee || '',
+    feeType: (e.feeType === 'self' || e.feeType === 'insurance') ? e.feeType : '',
     items: Array.isArray(e.items) ? e.items : [],
     images: Array.isArray(e.images) ? e.images : [],
     note: e.note || '',
@@ -4196,8 +5402,177 @@ document.addEventListener('click', function(e){
   switch(act){
     case 'tab':
       currentTab = el.dataset.tab;
+      /* 入口可指定待产页分段：爸爸清单卡片始终进「爸爸清单」，不沿用上次停留的分段 */
+      if(el.dataset.pane) birthPane = el.dataset.pane;
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+
+    /* ---- 底部加号：快速记录 ---- */
+    case 'quick-add':
+      openQuickSheet();
+      break;
+    case 'quick-pick':
+      (function(){
+        var v = el.dataset.v;
+        if(v === 'lab') openLabForm();
+        else if(v === 'weight') openWeightForm();
+        else if(v === 'exam') openExamForm();
+        else if(v === 'supplement') openSupplementSheet();
+        else if(v === 'feeling') openFeelingForm();
+        else if(v === 'bag'){
+          birthPane = 'bag';
+          currentTab = 'birth';
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        else toast('该功能正在开发中');
+      })();
+      break;
+
+    /* ---- 待产包：勾选 / 添加 / 分类 / 删除 ---- */
+    case 'bag-toggle':
+      (function(){
+        var id = el.dataset.id;
+        if(!id) return;
+        var checked = state.deliveryBag.checked;
+        if(checked[id]) delete checked[id];
+        else checked[id] = true;
+        saveState();
+        render();
+      })();
+      break;
+    case 'bag-add':
+      openBagForm();
+      break;
+    case 'bag-cat':
+      (function(){
+        bagCat = el.dataset.v || 'doc';
+        $$('.bag-seg button', $('#sheetBody')).forEach(function(b){
+          b.classList.toggle('on', b.dataset.v === bagCat);
+        });
+      })();
+      break;
+    case 'save-bag':
+      if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
+      break;
+    case 'bag-del':
+      (function(){
+        var id = el.dataset.id;
+        var target = null;
+        (state.deliveryBag.custom || []).forEach(function(x){ if(x.id === id) target = x; });
+        if(!target) return;
+        confirmSheet('删除待产包物品',
+          '「' + esc(target.name) + '」会从清单里移除，且无法恢复。',
+          '删除', function(){
+            state.deliveryBag.custom = state.deliveryBag.custom.filter(function(x){ return x.id !== id; });
+            delete state.deliveryBag.checked[id];
+            saveState();
+            render();
+            toast('已删除');
+          }, true);
+      })();
+      break;
+
+    /* ---- 身体感受：打开 / 打分 / 删除 ---- */
+    case 'add-feeling':
+      openFeelingForm();
+      break;
+    case 'edit-feeling':
+      openFeelingForm(el.dataset.date || todayStr());
+      break;
+    case 'feel-score':
+      (function(){
+        var k = el.dataset.k;
+        var v = parseInt(el.dataset.v, 10);
+        if(!k || !(v >= 1 && v <= 5)) return;
+        feelPick[k] = (feelPick[k] === v) ? 0 : v;
+        var row = el.closest('[data-row]');
+        if(row){
+          $$('.feel-v', row).forEach(function(b){
+            b.classList.toggle('on', parseInt(b.dataset.v, 10) === feelPick[k]);
+          });
+        }
+      })();
+      break;
+    case 'feel-del':
+      (function(){
+        var id = el.dataset.id;
+        if(!id) return;
+        confirmSheet('删除感受记录', '这条记录会从流水里删除，且无法恢复。', '删除', function(){
+          if(removeLog(id)){
+            render();
+            toast('已删除');
+          }
+        }, true);
+      })();
+      break;
+    case 'save-feeling':
+      if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
+      break;
+
+    /* ---- 补剂打卡：勾选 / 新增 / 删除 ---- */
+    case 'sup-toggle':
+      (function(){
+        var sid = el.dataset.id;
+        if(!sid) return;
+        var days = state.supplements.days;
+        var d = todayStr();
+        var list = Array.isArray(days[d]) ? days[d].slice() : [];
+        var i = list.indexOf(sid);
+        if(i >= 0) list.splice(i, 1);
+        else list.push(sid);
+        if(list.length) days[d] = list;
+        else delete days[d];
+        saveState();
+        refreshSupplementSheet();
+        render();
+      })();
+      break;
+    case 'sup-add':
+      (function(){
+        var inp = $('#supName');
+        var name = inp ? inp.value.trim() : '';
+        if(!name){ toast('请输入补剂名称'); return; }
+        var items = state.supplements.items;
+        for(var i = 0; i < items.length; i++){
+          if(items[i].name === name){ toast('清单里已经有这一项了'); return; }
+        }
+        items.push({ id: uid(), name: name });
+        saveState();
+        refreshSupplementSheet();
+        var again = $('#supName');
+        if(again) again.focus();
+        render();
+      })();
+      break;
+    case 'sup-del':
+      (function(){
+        var sid = el.dataset.id;
+        var items = state.supplements.items;
+        var target = null;
+        for(var i = 0; i < items.length; i++){ if(items[i].id === sid){ target = items[i]; break; } }
+        if(!target) return;
+        confirmSheet('删除补剂',
+          '「' + esc(target.name) + '」会从清单和每天的打卡记录里一起移除，且无法恢复。',
+          '删除', function(){
+            state.supplements.items = state.supplements.items.filter(function(x){ return x.id !== sid; });
+            Object.keys(state.supplements.days).forEach(function(d){
+              var list = state.supplements.days[d].filter(function(x){ return x !== sid; });
+              if(list.length) state.supplements.days[d] = list;
+              else delete state.supplements.days[d];
+            });
+            saveState();
+            render();
+            openSupplementSheet();
+            toast('已删除');
+          }, true);
+      })();
+      break;
+
+    /* ---- 字号三档 ---- */
+    case 'set-font':
+      setFontLevel(parseInt(el.dataset.v, 10));
       break;
 
     /* ---- 时间线：筛选 / 清空关键词 ---- */
@@ -4225,6 +5600,19 @@ document.addEventListener('click', function(e){
         if(inp) inp.focus();
       })();
       break;
+    case 'tl-reset':
+      /* 空态里的一键重置：清关键词并回到「全部」类型 */
+      tlFilter = 'all';
+      tlQuery = '';
+      (function(){
+        var inp = $('#tlSearch');
+        if(inp) inp.value = '';
+        $$('.tl-chip').forEach(function(b){
+          b.classList.toggle('on', b.dataset.v === 'all');
+        });
+        renderTlList();
+      })();
+      break;
 
     /* ---- 长按记录弹出的快捷操作 ---- */
     case 'tl-edit':
@@ -4236,11 +5624,18 @@ document.addEventListener('click', function(e){
     case 'tl-del':
       (function(){
         var kind = el.dataset.kind, rid = el.dataset.id;
-        var label = kind === 'lab' ? '血值记录' : kind === 'weight' ? '体重记录' : '产检记录';
+        var label = kind === 'lab' ? '血值记录'
+                  : kind === 'weight' ? '体重记录'
+                  : kind === 'feeling' ? '感受记录'
+                  : '产检记录';
         confirmSheet('删除' + label,
           '删除后无法恢复' + (kind === 'exam' ? '，这条记录的报告照片也会一并移除' : '') + '，确定吗？',
           '删除',
           function(){
+            if(kind === 'feeling'){
+              if(removeLog(rid)){ render(); toast('已删除'); }
+              return;
+            }
             if(kind === 'lab')         state.labs    = state.labs.filter(function(x){ return x.id !== rid; });
             else if(kind === 'weight') state.weights = state.weights.filter(function(x){ return x.id !== rid; });
             else                       state.exams   = state.exams.filter(function(x){ return x.id !== rid; });
@@ -4572,6 +5967,33 @@ document.addEventListener('click', function(e){
 
     case 'export-csv':  exportCsv();  break;
 
+    case 'export-photos':
+      (function(){
+        var st = photoStats();
+        if(!st.count){ toast('还没有报告照片'); return; }
+        if(!window.AndroidBridge || typeof window.AndroidBridge.exportPhotos !== 'function'){
+          toast('此功能需要在安卓 App 中使用');
+          return;
+        }
+        confirmSheet('导出报告照片',
+          '把 ' + st.count + ' 张报告照片写入系统相册「好孕日记」，已在相册里的会自动跳过。',
+          '开始导出', function(){
+            toast('正在导出…');
+            /* 导出是同步 IO，先让 toast 画出来 */
+            setTimeout(function(){
+              var r = null;
+              try{ r = JSON.parse(window.AndroidBridge.exportPhotos()); }catch(err){}
+              if(!r){ toast('导出失败，请重试'); return; }
+              if(!r.total){ toast('没有可导出的照片文件'); return; }
+              var msg = '已导出 ' + r.ok + ' 张到相册';
+              if(r.skip) msg += '，相册已有 ' + r.skip + ' 张';
+              if(r.fail) msg += '，失败 ' + r.fail + ' 张';
+              toast(msg);
+            }, 80);
+          });
+      })();
+      break;
+
     case 'import-json':
       $('#fileInput').click();
       break;
@@ -4582,11 +6004,14 @@ document.addEventListener('click', function(e){
 
     case 'clear-all':
       confirmSheet('清空数据',
-        '会删除所有血值、体重、产检记录和报告照片，且无法恢复。建议先导出备份。',
+        '会删除所有血值、体重、产检记录、补剂打卡、待产包勾选、身体感受与报告照片，且无法恢复。医院信息、档案与自定义补剂/待产包条目会保留。建议先导出备份。',
         '确认清空', function(){
           state.labs = [];
           state.weights = [];
           state.exams = [];
+          state.supplements.days = {};
+          state.deliveryBag.checked = {};
+          replaceLogsState([]);
           saveState();
           render();
           toast('数据已清空');
@@ -4607,6 +6032,20 @@ document.addEventListener('click', function(e){
       birthPane = el.dataset.pane || 'dad';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+
+    /* ---- 医院信息卡（待产页第三分段 / 首页入口） ---- */
+    case 'goto-hospital':
+      birthPane = 'hospital';
+      currentTab = 'birth';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'edit-hospital':
+      openHospitalForm();
+      break;
+    case 'save-hospital':
+      if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
       break;
 
     case 'toggle-dad':
@@ -4675,6 +6114,7 @@ document.addEventListener('keydown', function(e){
 /* ==================================================================
    15. 启动
    ================================================================== */
+applyFontLevel();
 render();
 
 /* 图表交互在渲染后延迟绑定（此时 canvas 已插入 DOM） */

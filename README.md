@@ -31,6 +31,7 @@
 - 血值趋势图：HCG 与孕酮双 Y 轴折线图（Canvas 手绘，可点击查看数据点）
 - 体重曲线：按孕周绘制，叠加推荐增重上下限
 - 体重记录支持编辑、删除
+- 身体感受：恶心 / 呕吐 / 水肿 / 睡眠 / 情绪各打 1–5 分 + 一句话备注，一天一条（同日再进即编辑），列表按日期与孕周回看
 
 ### 产检
 
@@ -54,20 +55,22 @@
 
 - 产检计划按孕周自动标注「待做 / 进行中 / 已过期」等状态
 - 指标项可自由增删，支持单位与备注
+- 费用：可记本次金额与自费 / 医保，设置页给出合计与自费小计
+- 参考范围标色：内置 11 项常用指标的通用参考区间（血红蛋白、白细胞、血小板、空腹 / 1h / 2h 血糖、TSH、FT4、ALT、肌酐、NT），超出区间的值在列表、详情与时间线里标为琥珀色并注明「偏高 / 偏低」，同时显示参考区间。**只标色、不改写你自己填的结论**，页面固定提示「以报告单与医生为准」
 - 报告照片：支持直接拍摄或从相册选择，自动压缩后保存；支持缩略图、全屏查看、左右切换，单条记录最多 12 张
 
 ### 时间线
 
-血值、体重、产检记录合并后按日期倒序展示，并标注对应孕周。记录变多以后，靠下面三件事找东西：
+血值、体重、产检、身体感受记录合并后按日期倒序展示，并标注对应孕周。记录变多以后，靠下面三件事找东西：
 
 - **按月分组**：月份作分隔头（如「2026 年 8 月 · 2 条」），每个月独立成一段，不再是一根通到底的长列表
-- **类型筛选**：顶部「全部 / 血值 / 体重 / 产检」四个 chip，chip 上带各自条数，选中后只留该类型
-- **关键词搜索**：匹配医院、备注、指标名与数值（如「妇幼」「NT」「5.3」），与类型筛选叠加生效；筛选或搜索时右上角计数由「共 N 条」变为「筛出 N 条」
-- **长按快捷操作**：长按任意一条记录弹出面板——编辑、按这天再记一条（沿用原日期、内容留空）、删除（二次确认）；体重记录不必再先进指标页才能改
+- **类型筛选**：顶部「全部 / 血值 / 体重 / 产检 / 感受」五个 chip，chip 上带各自条数，选中后只留该类型
+- **关键词搜索**：匹配医院、备注、指标名、数值与感受分值（如「妇幼」「NT」「5.3」「睡眠」），与类型筛选叠加生效；筛选或搜索时右上角计数由「共 N 条」变为「筛出 N 条」
+- **长按快捷操作**：长按任意一条记录弹出面板——编辑、按这天再记一条（沿用原日期、内容留空）、删除（二次确认）；感受一天一条，面板里只保留编辑与删除
 
 ### 待产
 
-从概览页的「爸爸行动清单」卡片进入，页内两个分栏：
+从概览页的「爸爸行动清单」卡片或加号面板「备产包」进入，页内四个分栏：爸爸清单 / 出生指南 / 医院信息 / 待产包。
 
 **爸爸行动清单**——从待产到出生，陪产爸爸该做的事，20 项分 5 个阶段：
 
@@ -83,12 +86,24 @@
 - 港澳台标注不适用内地「出生一件事」联办流程
 - 底部固定提示：内容仅作个人备忘，以当地卫健 / 公安 / 医保最新公告为准
 
+**医院信息**——把医院、主治医生、科室楼层、急诊电话、停车路线存成一张卡：
+
+- 急诊电话保存后可一键拨号（走 `tel:` 交给系统拨号盘，只打开不自动拨出，不需要额外权限）
+- 概览页有独立入口，半夜出发不必翻菜单
+
+**待产包**——4 分类 27 项预设清单 + 自定义条目：
+
+- 证件资料 / 妈妈用品 / 宝宝用品 / 其他杂物，勾选后顶部与分类内同时显示进度
+- 自定义条目可选分类、可删除；勾选状态与自定义条目一起进备份
+
 ### 设置
 
 - 编辑孕期档案（昵称、末次月经、预产期、身高、孕前体重、所在地区）
 - 日期字段统一走自制日历选择器（年 / 月 / 日网格 + 跨年快跳），地区字段为省市二级联动选择；都不使用系统原生 `date` / `select`
-- 数据统计：血值 / 体重 / 产检条数、报告照片数量与占用空间
+- 数据统计：血值 / 体重 / 产检条数、产检费用合计与自费小计、报告照片数量与占用空间
 - 导出备份（轻量 / 换机搬家含原图，点一次二选一）、导入备份、导出 CSV 表格、清空数据
+- **备份新鲜度提醒**：从没导出过、或距上次导出超过 30 天，设置页顶部会出现温和提醒与「立即备份」；App 内只有在系统「另存为」真正保存成功才记为已备份，取消不算
+- **报告照片批量导出**：一键把所有报告照片写入系统相册「好孕日记」，已在相册里的同名文件自动跳过；浏览器里没有相册可写，该入口只在安卓 App 内生效
 
 ## 界面约定
 
@@ -123,36 +138,41 @@
   "weights": [{ "id": "", "date": "YYYY-MM-DD", "kg": "", "note": "", "created": 0 }],
   "exams":   [{
     "id": "", "date": "YYYY-MM-DD", "type": "us1",
-    "hospital": "", "result": "",
+    "hospital": "", "result": "", "fee": "", "feeType": "self | insurance | ''",
     "items":  [{ "n": "指标名", "v": "结果", "u": "单位" }],
     "images": [{ "name": "p...-d.jpg", "thumbName": "p...-t.jpg", "thumb": "data:image/jpeg;base64,...", "size": 0, "w": 0, "h": 0 }],
     "note": "", "created": 0
   }],
   "dadTasks":   { "任务 id": true },
-  "birthGuide": { "province": "", "city": "" }
+  "birthGuide": { "province": "", "city": "" },
+  "supplements":  { "items": [{ "id": "", "name": "叶酸" }], "days": { "YYYY-MM-DD": ["补剂 id"] } },
+  "hospitalCard": { "hospital": "", "doctor": "", "dept": "", "phone": "", "parking": "", "note": "" },
+  "deliveryBag":  { "checked": { "条目 id": true }, "custom": [{ "id": "", "name": "吸奶器", "cat": "mom" }] },
+  "backupMeta":   { "lastExportAt": 0 },
+  "logs": [{ "id": "", "kind": "feeling", "date": "YYYY-MM-DD", "minute": 0, "payload": {}, "created": 0 }]
 }
 ```
 
 导出有两种形态：
 
-- **普通备份**（默认）——`version` 为 `2`、顶层 `"photos": "excluded"`，`exams[].images` 被剥离、改为 `imageCount`：
+- **普通备份**（默认）——`version` 为 `3`、顶层 `"photos": "excluded"`，`exams[].images` 被剥离、改为 `imageCount`：
 
 ```json
 {
   "app": "haoyun-journal",
-  "version": 2,
+  "version": 3,
   "photos": "excluded",
-  "exams": [{ "id": "", "date": "", "type": "", "hospital": "", "result": "",
+  "exams": [{ "id": "", "date": "", "type": "", "hospital": "", "result": "", "fee": "", "feeType": "",
               "items": [], "note": "", "created": 0, "imageCount": 3 }]
 }
 ```
 
-- **完整备份**——同样 `version: 2`，但 `"photos": "included"`，`exams[].images` 保留 `{ data, thumb, w, h }` 原样：
+- **完整备份**——同样 `version: 3`，但 `"photos": "included"`，`exams[].images` 保留 `{ data, thumb, w, h }` 原样：
 
 ```json
 {
   "app": "haoyun-journal",
-  "version": 2,
+  "version": 3,
   "photos": "included",
   "exams": [{ "id": "", "date": "", "type": "", "hospital": "", "result": "",
               "items": [], "note": "", "created": 0,
@@ -182,7 +202,7 @@ python -m http.server 8000
 APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 8` / `versionName 1.4.2`
+- 当前版本：`versionCode 9` / `versionName 1.5.1`（真机验证通过，已发布；成品为根目录 `haoyun-v1.5.1.apk`）
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
 - 应用无网络权限；照片从相册添加需在 Android 13+ 授予 `READ_MEDIA_IMAGES`（低版本为 `READ_EXTERNAL_STORAGE`），启动时动态申请；小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许。文件保存/选择通过 SAF 完成
 
@@ -204,7 +224,8 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 - `AndroidBridge.saveFile(filename, base64, mime)`：弹出系统「另存为」，写入导出文件（JSON / CSV）
 - `AndroidBridge.load()` / `save(json)`：页面传整份 state JSON，原生层拆入 SQLite 各表并在读取时还原
 - `AndroidBridge.savePhoto(dataUrl, thumbUrl)` / `readPhoto(name)`：照片旁路。新增照片时单张落盘并返回文件名；读取只回传缩略图，原图在全屏查看、完整备份时按需读取，保存时不再反复搬运几 MB base64
-- 表结构随页面字段演进：`profile` 的 `province` / `city` 在 v1.4.0 加入，老库由 `PRAGMA table_info` 检查后 `ALTER TABLE` 就地补列，旧数据不受影响；`dadTasks` / `birthGuide` 这类零散状态存进 `misc(k, v)` 键值表，值为 JSON 片段，读取失败按空对象兜底
+- 表结构随页面字段演进：`profile` 的 `province` / `city` 在 v1.4.0 加入，`exams` 的 `fee` / `feeType` 在 v1.5.1 加入，老库都由 `PRAGMA table_info` 检查后 `ALTER TABLE` 就地补列，旧数据不受影响；`dadTasks` / `birthGuide` / `supplements` / `hospitalCard` / `deliveryBag` / `backupMeta` 这类零散状态存进 `misc(k, v)` 键值表，值为 JSON 片段，读取失败按空对象兜底；身体感受这类按天记录走 `logs` 流水表（`kind = feeling`），单条增量写入
+- `AndroidBridge.exportPhotos()`：把报告照片批量写入系统相册「好孕日记」（MediaStore，Android 10+ 用 `RELATIVE_PATH` + `IS_PENDING`，不需要存储权限），同名文件跳过，返回 `{total, ok, skip, fail}`
 - **页面新增字段必须同步改 Java 层**：`save(json)` 只写它认识的列，未识别的字段会被静默丢弃（浏览器里测试正常、装成 APK 就丢数据）
 - `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）。相册多选改手动解析 `getData` / `getClipData` 两条路径并主动授予 Uri 读权限，兼容小米 HyperOS 等国产 ROM；拍照场景保留系统相机 intent 不受影响
 - 启动时动态申请相册读取权限（Android 13+ 为 `READ_MEDIA_IMAGES`，低版本为 `READ_EXTERNAL_STORAGE`），拒绝时给出提示
@@ -225,8 +246,9 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 | v1.4.0 | 2026-12-11 | 新增爸爸行动清单、出生办理指南（覆盖 34 个省级行政区）；档案支持地区省市；日期与省市改用自制选择器；备份改为轻量 / 含原图二选一；二次确认统一为应用内弹层 |
 | v1.4.1 | 2026-12-11 | 时间线加类型筛选、关键词搜索与按月分组；记录支持长按编辑 / 按同日新建 / 删除；概览新增孕周卡片（Canvas 生图另存 PNG）。只改页面，未动数据结构与原生层 |
 | v1.4.2 | 2026-12-11 | 照片改为旁路存取：新增照片即时落盘、保存只带文件名，记录操作不再重写全部照片；启动只加载缩略图，全屏查看与完整备份按需读取原图。页面与原生层同步改动，旧数据自动兼容 |
+| v1.5.0 | 2026-12-14（随 v1.5.1 同包发布） | 导航改为 4 Tab + 居中加号（快速记录面板）；统一空态与引导、字号三档；新增补剂打卡（`misc.supplements`：清单 + 按天勾选 + 连续天数）与医院 / 医生信息卡（`misc.hospitalCard`，急诊电话走 `tel:` 交给系统拨号盘）；待产页新增待产包清单（`misc.deliveryBag`：4 分类 27 项预设 + 自定义条目）与身体感受（指标页五分段，五项 1–5 分 + 备注，走 `logs` 一天一条）。原生层 `readAll/writeAll` 同步三个 misc 键，无新增表 |
+| v1.5.1 | 2026-12-14 | 产检费用（金额 + 自费/医保，设置页合计，`exams` 加 `fee` / `feeType` 两列并就地补列）；常用指标参考范围标色（只标色、不改结论，附免责文案）；备份新鲜度提醒（`misc.backupMeta.lastExportAt`，超 30 天或从未导出时提示，App 内以另存为成功回执为准）；报告照片批量导出到系统相册（`exportPhotos()`，MediaStore，同名跳过） |
 
-## 兼容性
 
 - 浏览器：Chrome、Edge、Safari、Firefox 等现代浏览器
 - Android：7.0（API 24）及以上
