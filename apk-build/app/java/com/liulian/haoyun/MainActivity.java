@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
 
     /**
      * 把 tel: / sms: / mailto: 等系统协议交给系统应用处理。
-     * tel: 使用 ACTION_DIAL，只打开拨号盘、不直接拨出，也不需要任何权限。
+     * tel: 已授予 CALL_PHONE 时直接拨出（急诊场景少一步），未授予或拨出失败时回退 ACTION_DIAL 拨号盘。
      *
      * @param url WebView 即将加载的地址
      * @return true 表示已转交系统，WebView 不再尝试加载
@@ -152,11 +152,29 @@ public class MainActivity extends Activity {
             return false;
         }
         String lower = url.toLowerCase();
-        if (lower.startsWith("tel:") || lower.startsWith("sms:") || lower.startsWith("smsto:")) {
+        if (lower.startsWith("tel:")) {
+            boolean canCall = checkSelfPermission("android.permission.CALL_PHONE")
+                    == PackageManager.PERMISSION_GRANTED;
+            if (canCall) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_CALL, Uri.parse(url)));
+                    return true;
+                } catch (Exception ignored) {
+                    /* 无通话能力或被系统拦截，走下面的拨号盘 */
+                }
+            }
             try {
                 startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(url)));
             } catch (Exception ignored) {
                 /* 设备没有拨号组件时静默失败，页面上的号码仍可长按复制 */
+            }
+            return true;
+        }
+        if (lower.startsWith("sms:") || lower.startsWith("smsto:")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(url)));
+            } catch (Exception ignored) {
+                /* 设备没有拨号组件时静默失败 */
             }
             return true;
         }
@@ -172,28 +190,55 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 动态申请相册读取权限。Android 13+ 用 READ_MEDIA_IMAGES，
-     * 低版本用 READ_EXTERNAL_STORAGE，均已已在清单中按版本声明。
+     * 启动时按系统版本一次性申请运行期权限：相册 / 存储、拨打电话、通知。
+     * 集中在这里申请，后续接定时提醒时页面侧直接用，无需再改申请逻辑。
+     * 已授予的权限自动跳过；全部已授予时不弹任何框。
      */
     private void requestReadPermission() {
-        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ? "android.permission.READ_MEDIA_IMAGES"
-                : "android.permission.READ_EXTERNAL_STORAGE";
-        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{permission}, REQ_READ_PERMISSION);
+        java.util.ArrayList<String> ask = new java.util.ArrayList<String>();
+        java.util.ArrayList<String> need = new java.util.ArrayList<String>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            need.add("android.permission.READ_MEDIA_IMAGES");
+            need.add("android.permission.POST_NOTIFICATIONS");
+        } else {
+            need.add("android.permission.READ_EXTERNAL_STORAGE");
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                need.add("android.permission.WRITE_EXTERNAL_STORAGE");
+            }
+        }
+        need.add("android.permission.CALL_PHONE");
+        for (int i = 0; i < need.size(); i++) {
+            String p = need.get(i);
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {
+                ask.add(p);
+            }
+        }
+        if (!ask.isEmpty()) {
+            requestPermissions(ask.toArray(new String[ask.size()]), REQ_READ_PERMISSION);
         }
     }
 
-    /** 权限申请结果：被拒绝时给出提示，避免用户困惑相册为何打不开 */
+    /** 权限申请结果：按权限分别给出可理解的提示，避免用户困惑功能为何不可用 */
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_READ_PERMISSION) {
-            boolean granted = grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (!granted) {
+        if (requestCode != REQ_READ_PERMISSION) {
+            return;
+        }
+        for (int i = 0; i < permissions.length && i < grantResults.length; i++) {
+            if (grantResults[i] == PackageManager.PERMISSION_GRANTED) {
+                continue;
+            }
+            String p = permissions[i];
+            if (p.endsWith("READ_MEDIA_IMAGES") || p.endsWith("READ_EXTERNAL_STORAGE")) {
                 Toast.makeText(this, "未获得相册权限，从相册添加照片可能失败，请在系统设置中授权",
+                        Toast.LENGTH_LONG).show();
+            } else if (p.endsWith("CALL_PHONE")) {
+                Toast.makeText(this, "未获得拨号权限，点急诊电话将打开拨号盘，需手动按拨出",
+                        Toast.LENGTH_LONG).show();
+            } else if (p.endsWith("POST_NOTIFICATIONS")) {
+                Toast.makeText(this, "未开启通知权限，后续的检查提醒不会弹出",
                         Toast.LENGTH_LONG).show();
             }
         }

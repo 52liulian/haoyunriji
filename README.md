@@ -90,7 +90,7 @@
 
 **医院信息**——把医院、主治医生、科室楼层、急诊电话、停车路线存成一张卡：
 
-- 急诊电话保存后可一键拨号（走 `tel:` 交给系统拨号盘，只打开不自动拨出，不需要额外权限）
+- 急诊电话：已授予拨号权限时点一下直接拨出（急诊场景少一步），未授权则回退系统拨号盘，不自动拨出
 - 概览页有独立入口，半夜出发不必翻菜单
 
 **待产包**——4 分类 27 项预设清单 + 自定义条目：
@@ -204,9 +204,9 @@ python -m http.server 8000
 APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 11` / `versionName 1.6.1`（真机验证通过）
+- 当前版本：`versionCode 12` / `versionName 1.6.2`（本机已安装验证，成品为根目录 `haoyun-v1.6.2.apk`）
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
-- 应用无网络权限；照片从相册添加需在 Android 13+ 授予 `READ_MEDIA_IMAGES`（低版本为 `READ_EXTERNAL_STORAGE`），启动时动态申请；小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许。文件保存/选择通过 SAF 完成
+- 应用无网络权限；启动时集中申请四项运行期权限：相册（`READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`）、存储写入（Android 9 及以下 `WRITE_EXTERNAL_STORAGE`）、拨号（`CALL_PHONE`）、通知（`POST_NOTIFICATIONS`，为后续提醒预留）。小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许；文件保存/选择通过 SAF 完成
 
 构建流程：
 
@@ -230,11 +230,18 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 - `AndroidBridge.exportPhotos()`：把报告照片批量写入系统相册「好孕日记」（MediaStore，Android 10+ 用 `RELATIVE_PATH` + `IS_PENDING`，不需要存储权限），同名文件跳过，返回 `{total, ok, skip, fail}`
 - **页面新增字段必须同步改 Java 层**：`save(json)` 只写它认识的列，未识别的字段会被静默丢弃（浏览器里测试正常、装成 APK 就丢数据）
 - `onShowFileChooser`：让页面的 `<input type="file">` 能唤起系统文件选择器（导入备份、选择照片）。相册多选改手动解析 `getData` / `getClipData` 两条路径并主动授予 Uri 读权限，兼容小米 HyperOS 等国产 ROM；拍照场景保留系统相机 intent 不受影响
-- 启动时动态申请相册读取权限（Android 13+ 为 `READ_MEDIA_IMAGES`，低版本为 `READ_EXTERNAL_STORAGE`），拒绝时给出提示
+- 启动时按系统版本一次性申请运行期权限：相册 / 存储（Android 13+ 为 `READ_MEDIA_IMAGES`，12 及以下为 `READ_EXTERNAL_STORAGE`，9 及以下另需 `WRITE_EXTERNAL_STORAGE` 才能写入系统相册）、`CALL_PHONE`（急诊电话直接拨出）、`POST_NOTIFICATIONS`（为后续的检查 / 用药定时提醒预留，本版不发通知）；逐项拒绝时分别给出可理解的提示
 - `onJsAlert` / `onJsConfirm`：页面 `alert()`、`confirm()` 弹窗正常显示
 - 补全 `configChanges` 并保存 WebView 状态，调起相机时页面不会被重建导致未保存的照片丢失
 - 启用 JavaScript；App 内数据走 SQLite，`localStorage` 仅用于浏览器回退和旧数据迁移
 - 返回键优先回退网页历史，状态栏颜色与页面主题一致
+
+## 发版约定
+
+- **归档**：打新包时把上一个版本的 APK 移入本地 `bak/`，文件名补上版本特点（`haoyun-v1.6.1-时间线折叠版.apk`）；根目录只留当前版本，命名 `haoyun-vX.Y.Z.apk`。
+- **版本记录**：本次改动写进上面的「版本记录」表，说明面向用户可感知的变化，不写「优化若干细节」这类空话。
+- **Release 说明**：发布时同步写好该版本的说明（一句话定位 + 新增 / 修复 / 优化 + 安装要求 + 文件 SHA256），格式与历史 Release 保持一致，不留空。
+- **附件**：统一命名 `haoyun-vX.Y.Z.apk`，每个版本一个 Release，tag 与版本号一致（无 `v` 前缀），Latest 始终指向当前版本。
 
 ## 版本记录
 
@@ -251,8 +258,11 @@ APK 采用「WebView 壳 + 单文件页面」方案，未使用 Gradle / Capacit
 | v1.5.0 | 2026-12-14（随 v1.5.1 同包发布） | 导航改为 4 Tab + 居中加号（快速记录面板）；统一空态与引导、字号三档；新增补剂打卡（`misc.supplements`：清单 + 按天勾选 + 连续天数）与医院 / 医生信息卡（`misc.hospitalCard`，急诊电话走 `tel:` 交给系统拨号盘）；待产页新增待产包清单（`misc.deliveryBag`：4 分类 27 项预设 + 自定义条目）与身体感受（指标页五分段，五项 1–5 分 + 备注，走 `logs` 一天一条）。原生层 `readAll/writeAll` 同步三个 misc 键，无新增表 |
 | v1.5.1 | 2026-12-14 | 产检费用（金额 + 自费/医保，设置页合计，`exams` 加 `fee` / `feeType` 两列并就地补列）；常用指标参考范围标色（只标色、不改结论，附免责文案）；备份新鲜度提醒（`misc.backupMeta.lastExportAt`，超 30 天或从未导出时提示，App 内以另存为成功回执为准）；报告照片批量导出到系统相册（`exportPhotos()`，MediaStore，同名跳过） |
 | v1.6.0 | 2026-12-14 | 代码结构调整与性能打磨，页面行为零回退：事件委托从 `switch(act)` 改为动作映射表（88 个动作，新增入口一行登记）；时间线首屏只渲染最近两个月 + 底部展开按钮每次 +3 个月，合并事件流加缓存、数据变更才重算；身体感受新增近 30 天 Canvas 迷你趋势（五项 1–5 分、缺分断线、附「只是记录，不作判断」）。未改原生层与表结构 |
-| v1.6.1 | 2026-12-14 | 时间线底部「展开更多」改为两行排版（主文案 12.5px、剩余数量 10px 小字），宽度与记录卡片对齐、按钮高度与间距收紧；移除 HTML 编辑器注入的 `inject.js` 外链，控制台不再有 404。仅改页面，未动原生层与数据结构 |
+| v1.6.1 | 2026-12-14 | 时间线底部「展开更多」改为两行排版（主文案 12.5px、剩余数量 10px 小字），宽度与记录卡片对齐、按钮高度与间距收紧 |
+| v1.6.2 | 2026-12-14 | 权限补齐：启动时集中申请相册 / 存储、`CALL_PHONE`、`POST_NOTIFICATIONS`；急诊电话在已授权时直接拨出，未授权回退拨号盘；修正 Android 9 及以下 `WRITE_EXTERNAL_STORAGE` 的版本上限（原写 32，实际 API 29 起已废弃）。仅改原生清单与权限申请，页面与数据结构未动 |
 
+
+各版本安装包与版本特点见 [Releases](https://github.com/52liulian/haoyunriji/releases)：从 v1.0.0 起逐版归档，每个 Release 说明里写了该版的新增、修复与安装要求。
 
 - 浏览器：Chrome、Edge、Safari、Firefox 等现代浏览器
 - Android：7.0（API 24）及以上
