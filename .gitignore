@@ -33,7 +33,9 @@ Desktop.ini
 bak/
 .trae/
 .workbuddy/
+src/
 *.apk
+*.py
 
 # Android 构建环境：SDK、签名密钥、assets 副本与中间产物不入库
 apk-build/sdk/
@@ -48,3 +50,5 @@ preview/
 docs/   
 # APK v4 签名附属文件
 *.idsig
+
+
