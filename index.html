@@ -43,7 +43,7 @@ body::before{
     radial-gradient(620px 320px at 8% -6%, #ffe3ea 0%, rgba(255,227,234,0) 62%),
     radial-gradient(520px 280px at 102% 2%, #e6f4ee 0%, rgba(230,244,238,0) 58%);
 }
-button,input,select,textarea{font-family:inherit}
+button,input,textarea{font-family:inherit}
 h1,h2,h3,h4,p{margin:0}
 
 /* ===================== 布局 ===================== */
@@ -118,6 +118,8 @@ main{padding:0 16px}
 .btn-mini{padding:6px 12px;font-size:12.5px;border-radius:999px;font-weight:500;line-height:1.3}
 /* 二级选择器（日期/地区）：风格与主弹层一致，层级更高 */
 .pick-mask{z-index:70}
+/* 主弹层之上再开的二级弹层：复用主弹层的遮罩，不再叠加第二层深色 */
+.pick-mask.clear{background:transparent;backdrop-filter:none}
 .pick-sheet{z-index:80}
 .pick-field{cursor:pointer;background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23a89ea6' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
 .pick-field:focus{border-color:#f0b3c0;background-color:#fff}
@@ -540,18 +542,14 @@ main{padding:0 16px}
 /* ===================== 表单 ===================== */
 .field{margin-bottom:14px}
 .field > label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:6px;font-weight:500}
-.input,select,textarea{
+.input,textarea{
   width:100%;border:1px solid var(--line);background:#fdfbfb;border-radius:12px;
   padding:11px 13px;font-size:15px;color:var(--ink);outline:none;
   transition:border-color .15s, box-shadow .15s, background .15s;
   -webkit-appearance:none;appearance:none;
 }
-select{
-  background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23a89ea6' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 14px center;padding-right:34px;
-}
 textarea{resize:vertical;min-height:72px;line-height:1.6}
-.input:focus,select:focus,textarea:focus{
+.input:focus,textarea:focus{
   border-color:#f0b3c0;background:#fff;box-shadow:0 0 0 3px rgba(232,137,155,.12);
 }
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -679,6 +677,40 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
 }
 .sup-day.on i{background:var(--mint);border-color:var(--mint);color:#fff}
 .sup-day.today{color:var(--brand-dark);font-weight:600}
+/* 「查看更早记录」入口与展开后的历史卡片 */
+.sup-hist-toggle{display:flex;justify-content:flex-end;margin-top:10px}
+.sup-hist-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:2px}
+.sup-hist-head b{font-size:14px;font-weight:600}
+.sup-hist-head span{font-size:11.5px;color:var(--ink3)}
+.sup-hist-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 2px}
+.sup-hist-nav span{font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.sup-hist-nav .icon-btn:disabled{opacity:.35;cursor:default}
+/* 历史补剂月历：日期格与近 7 天圆点同款，已打卡圆点填色打勾 */
+.sup-cal, .sup-cal *{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.sup-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 2px;margin-top:8px}
+.sup-cal .wd{text-align:center;font-size:10.5px;color:var(--ink3);padding-bottom:2px}
+.sup-cal .cd{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:3px 0 4px;font-size:10.5px;color:var(--ink2);border-radius:10px;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+.sup-cal .cd i{
+  display:flex;align-items:center;justify-content:center;
+  width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
+  background:#fdfbfb;color:transparent;font-style:normal;font-size:11px;
+}
+.sup-cal .cd.on i{background:var(--mint);border-color:var(--mint);color:#fff}
+.sup-cal .cd.today{color:var(--brand-dark);font-weight:600}
+.sup-cal .cd.blank{visibility:hidden}
+.sup-cal .cd.pressing{background:var(--brand-soft)}
+/* 补剂清单：名称、圆点、勾选与删除整体垂直居中 */
+.sup-item{align-items:center}
+.sup-item .dot{margin-top:0}
+.sup-item .ck{margin-top:0}
+.sup-item .item-ops{align-items:center}
 /* 弹层内新增补剂：输入框 + 胶囊按钮 */
 .sup-add{display:flex;gap:8px;align-items:center;margin-top:12px}
 .sup-add .input{flex:1;min-width:0}
@@ -3900,6 +3932,8 @@ var confirmCb = null;
 var confirmCancelCb = null;
 
 /* ---------------- 补剂打卡（日常清单，按天勾选） ---------------- */
+var supHistoryOpen = false;   /* 「查看更早记录」展开状态，关弹层后重置 */
+var supHistMonth = '';        /* 更早记录当前查看的月份（YYYY-MM），关弹层后回到本月 */
 /**
  * 取某天已勾选的补剂 id 列表。
  * @param {string} dateStr 'YYYY-MM-DD'
@@ -3941,6 +3975,93 @@ function supWeekHtml(){
   return html;
 }
 
+/** 历史补剂月历：日期格沿用近 7 天的圆点样式，已打卡的圆点填色打勾
+ * @returns {string} 月历 HTML（含星期表头） */
+function supCalendarHtml(){
+  var ym = supHistMonth || todayStr().slice(0, 7);
+  var p = ym.split('-');
+  var y = +p[0], m = +p[1];
+  var dim = daysInMonth(y, m);
+  var first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  var cells = Math.ceil((first + dim) / 7) * 7;
+  if(cells < 35) cells = 35;
+  var wd = ['日','一','二','三','四','五','六'];
+  var today = todayStr();
+
+  var html = '<div class="sup-cal">';
+  wd.forEach(function(w){ html += '<span class="wd">' + w + '</span>'; });
+  for(var i = 0; i < cells; i++){
+    var day = i - first + 1;
+    if(day < 1 || day > dim){ html += '<span class="cd blank"></span>'; continue; }
+    var ds = ym + '-' + (day < 10 ? '0' + day : String(day));
+    var on = supIdsOf(ds).length > 0;
+    html += '<div class="cd' + (on ? ' on' : '') + (ds === today ? ' today' : '') + '"'
+         +   (on ? ' data-day="' + ds + '"' : '')
+         +   '><i>' + (on ? '✓' : '') + '</i>' + day + '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+/** 长按已打卡日期：二级弹层显示当天吃了哪些补剂
+ * @param {string} day 'YYYY-MM-DD'，未打卡的日期不会调用 */
+function openSupDayDetail(day){
+  var ids = supIdsOf(day);
+  if(!ids.length) return;
+  var nameOf = {};
+  (state.supplements.items || []).forEach(function(it){ nameOf[it.id] = it.name; });
+  var rows = ids.map(function(id){
+    return '<div class="item sup-item">'
+      +   '<span class="dot mint"></span>'
+      +   '<div class="item-main"><div class="item-title"><b>' + esc(nameOf[id] || '已删除补剂') + '</b></div></div>'
+      + '</div>';
+  }).join('');
+  var p = day.split('-');
+  setPick('<div class="card" style="margin:0"><div class="list">' + rows + '</div></div>'
+        + '<p class="hint" style="margin-top:10px">当天共打卡 ' + ids.length + ' 项，仅记录，不涉及剂量。</p>',
+    '<button class="btn btn-ghost btn-block" data-act="close-pick-sheet">关闭</button>');
+  showPick((+p[1]) + ' 月 ' + (+p[2]) + ' 日打卡');
+  $('#pickBody').scrollTop = 0;
+}
+
+/** 历史打卡月历：按月查看，支持切换月份
+ * @returns {string} 历史卡片 HTML（月份导航 + 月历） */
+function supHistoryHtml(){
+  var days = state.supplements.days || {};
+  var thisMonth = todayStr().slice(0, 7);
+  if(!supHistMonth) supHistMonth = thisMonth;
+  var p = supHistMonth.split('-');
+
+  var count = Object.keys(days).filter(function(d){
+    return d.slice(0, 7) === supHistMonth && Array.isArray(days[d]) && days[d].length;
+  }).length;
+
+  var atCurrent = supHistMonth >= thisMonth;
+  var nav = '<div class="sup-hist-nav">'
+    +   '<button class="icon-btn" data-act="sup-hist-prev" aria-label="上个月">‹</button>'
+    +   '<span>' + (+p[0]) + ' 年 ' + (+p[1]) + ' 月</span>'
+    +   (atCurrent
+          ? '<button class="icon-btn" disabled aria-label="下个月">›</button>'
+          : '<button class="icon-btn" data-act="sup-hist-next" aria-label="下个月">›</button>')
+    + '</div>';
+
+  return '<div class="card" style="margin:0 0 12px">'
+    + '<div class="sup-hist-head"><b>更早记录</b><span>共 ' + count + ' 天</span></div>'
+    + nav + supCalendarHtml() + '</div>';
+}
+
+/** 月份增减：'YYYY-MM' 前后移动 delta 个月
+ * @param {string} ym 起始月份
+ * @param {number} delta 月数（负数向前）
+ * @returns {string} 目标月份 'YYYY-MM' */
+function supShiftMonth(ym, delta){
+  var p = ym.split('-');
+  var n = (+p[1]) - 1 + delta;
+  var y = +p[0] + Math.floor(n / 12);
+  var m = ((n % 12) + 12) % 12 + 1;
+  return y + '-' + (m < 10 ? '0' + m : String(m));
+}
+
 /** 补剂弹层内容：今日进度 + 近 7 天 + 清单勾选 + 新增入口 */
 function supBodyHtml(){
   var items = state.supplements.items || [];
@@ -3956,7 +4077,15 @@ function supBodyHtml(){
     + '</div>'
     + '<div class="hero-bar" style="background:var(--mint-soft)"><i style="width:' + pct + '%;background:var(--mint)"></i></div>'
     + '<div class="sup-week">' + supWeekHtml() + '</div>'
+    + '<div class="sup-hist-toggle">'
+    +   '<button class="btn btn-ghost btn-mini" data-act="sup-history">'
+    +     (supHistoryOpen ? '收起更早记录' : '查看更早记录 ›')
+    +   '</button>'
+    + '</div>'
     + '</div>';
+
+  /* 7 天以前的打卡明细：展开后才渲染，避免默认把弹层撑长 */
+  if(supHistoryOpen) html += supHistoryHtml();
 
   if(!total){
     html += '<div class="card"><div class="empty"><div class="ico">◌</div>'
@@ -3965,7 +4094,7 @@ function supBodyHtml(){
     html += '<div class="card" style="padding-top:4px;padding-bottom:4px"><div class="list">';
     items.forEach(function(it){
       var on = ids.indexOf(it.id) >= 0;
-      html += '<div class="item" data-act="sup-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer">'
+      html += '<div class="item sup-item" data-act="sup-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer">'
         +   '<span class="dot ' + (on ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
         +   '<div class="item-main"><div class="item-title"><b style="'
         +     (on ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(it.name) + '</b></div></div>'
@@ -3988,6 +4117,8 @@ function supBodyHtml(){
 
 /** 打开补剂打卡弹层 */
 function openSupplementSheet(){
+  supHistoryOpen = false;
+  supHistMonth = todayStr().slice(0, 7);
   openSheet('补剂打卡', supBodyHtml(),
     '<button class="btn btn-primary btn-block" data-act="close-sheet">完成</button>');
 }
@@ -4062,10 +4193,13 @@ function confirmSheet(title, msgHtml, okText, onOk, danger, onCancel){
    ================================================================== */
 var pickDateCb = null, pickDateY = 0, pickDateM = 0, pickDateD = 0, pickDateMode = 'day';
 var pickRegionCb = null, pickProvince = '', pickCity = '', pickRegionPhase = 'province';
+var pickExamCb = null;
 
 function showPick(title){
   $('#pickTitle').textContent = title;
   $('#pickSheet').classList.add('on');
+  /* 主弹层已经开着时，二级弹层不再叠一层深色遮罩，避免背景被压成近黑 */
+  $('#pickMask').classList.toggle('clear', $('#sheet').classList.contains('on'));
   $('#pickMask').classList.add('on');
 }
 function setPick(html, footHtml){
@@ -4077,7 +4211,8 @@ function setPick(html, footHtml){
 function closePickSheet(){
   $('#pickSheet').classList.remove('on');
   $('#pickMask').classList.remove('on');
-  pickDateCb = null; pickRegionCb = null;
+  $('#pickMask').classList.remove('clear');
+  pickDateCb = null; pickRegionCb = null; pickExamCb = null;
 }
 function daysInMonth(y, m){ return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
 
@@ -4195,6 +4330,31 @@ function renderRegionPicker(){
     html += '</div>';
     setPick(html, '<button class="btn btn-primary btn-block" data-act="pick-region-ok">确定</button>');
   }
+}
+
+/* ---- 检查项目（单选卡片列表，走二级弹层，保持与项目一致的 opt-card 风格） ---- */
+function openExamTypePicker(currentKey, onPick){
+  pickExamCb = onPick;
+  renderExamTypePicker(currentKey);
+  showPick('选择检查项目');
+  $('#pickBody').scrollTop = 0;
+}
+function renderExamTypePicker(currentKey){
+  var html = '<div class="pick-sec">共 ' + EXAM_TYPES.length + ' 类，括号内为建议孕周</div>'
+    + '<div class="opt-list">';
+  EXAM_TYPES.forEach(function(t){
+    var on = t.key === currentKey;
+    html += '<button class="opt-card' + (on ? ' primary' : '') + '" data-act="pick-etype-sel" data-v="' + esc(t.key) + '">'
+      +   '<span class="dot' + (on ? '' : ' gray') + '"></span>'
+      +   '<span class="opt-main">'
+      +     '<b>' + esc(t.label) + '</b>'
+      +     '<span class="opt-sub">建议孕周：' + esc(t.weeks) + '</span>'
+      +   '</span>'
+      +   (on ? '<span class="opt-go">✓</span>' : '')
+      + '</button>';
+  });
+  html += '</div>';
+  setPick(html, '<button class="btn btn-ghost btn-block" data-act="close-pick-sheet">取消</button>');
 }
 
 /* ==================================================================
@@ -4824,16 +4984,11 @@ function openExamForm(exam, presetType, presetDate){
     items = tpl.items.map(function(i){ return { n:i.n, v:'', u:i.u }; });
   }
 
-  var opts = EXAM_TYPES.map(function(t){
-    return '<option value="' + t.key + '"' + (t.key === type ? ' selected' : '') + '>'
-         + esc(t.label) + '（' + esc(t.weeks) + '）</option>';
-  }).join('');
-
   var body = ''
     + '<div class="field"><label class="req">检查日期</label>'
     +   '<input class="input pick-field" id="exDate" readonly placeholder="点击选择日期" value="' + esc(d.date) + '" data-act="pick-date" data-target="exDate"></div>'
     + '<div class="field"><label class="req">检查项目</label>'
-    +   '<select id="exType">' + opts + '</select></div>'
+    +   '<input class="input pick-field" id="exType" readonly placeholder="点击选择检查项目" value="' + esc(examTypeText(type)) + '" data-type="' + esc(type) + '" data-act="pick-exam-type"></div>'
     + '<div class="field"><label>医院 / 科室</label>'
     +   '<input class="input" id="exHospital" placeholder="如：市妇幼 产科门诊" value="' + esc(d.hospital || '') + '"></div>'
     + '<div class="grid2">'
@@ -4873,18 +5028,6 @@ function openExamForm(exam, presetType, presetDate){
 
   renderShotList();
 
-  /* 切换检查类型时，重建指标行（编辑态下只在用户主动切换时重建） */
-  var typeEl = $('#exType');
-  typeEl.addEventListener('change', function(){
-    var tpl = findType(typeEl.value);
-    $('#itemRows').innerHTML = tpl.items.map(function(i){
-      return itemRowHtml({ n:i.n, v:'', u:i.u });
-    }).join('');
-    if(!tpl.items.length){
-      $('#itemRows').innerHTML = itemRowHtml({ n:'', v:'', u:'' });
-    }
-  });
-
   sheetSubmit = function(){
     var date = $('#exDate').value;
     if(!date){ toast('请选择检查日期'); return false; }
@@ -4910,7 +5053,7 @@ function openExamForm(exam, presetType, presetDate){
     var feeTypeEl = document.querySelector('input[name="feeType"]:checked');
     var feeType = feeTypeEl ? feeTypeEl.value : '';
 
-    var t = $('#exType').value;
+    var t = $('#exType').dataset.type || 'us1';
 
     if(isEdit){
       exam.date = date;
@@ -4946,6 +5089,24 @@ function openExamForm(exam, presetType, presetDate){
     toast(isEdit ? '已更新' : '已保存');
     return true;
   };
+}
+
+/** 检查项目显示文案：名称 + 建议孕周，供只读字段回显
+ *  参数 key：EXAM_TYPES 里的类型 key
+ *  返回：如「早孕B超（6–8 周）」；未知 key 回退为「检查」 */
+function examTypeText(key){
+  var t = findType(key);
+  return t.weeks ? t.label + '（' + t.weeks + '）' : t.label;
+}
+
+/** 切换检查项目后按模板重建指标行（与旧下拉一致：会用空模板覆盖已填内容）
+ *  参数 key：新选中的类型 key */
+function rebuildExamItems(key){
+  var tpl = findType(key);
+  var rows = tpl.items.length ? tpl.items : [{ n:'', v:'', u:'' }];
+  $('#itemRows').innerHTML = rows.map(function(i){
+    return itemRowHtml({ n:i.n, v:'', u:i.u });
+  }).join('');
 }
 
 function findType(key){
@@ -5530,20 +5691,22 @@ document.addEventListener('input', function(e){
 
 /* ---- 时间线：长按记录弹出快捷操作 ---- */
 /* 触屏与鼠标统一走这一套；按住 460ms 触发，位移超过 9px 或滚动即取消 */
-var lpTimer = null, lpFrom = null, lpNode = null, lpTouchAt = 0;
+var lpTimer = null, lpFrom = null, lpNode = null, lpTouchAt = 0, lpFiredAt = 0;
 
 function lpStart(node, x, y){
-  var el = (node && node.closest) ? node.closest('.tl-item[data-kind]') : null;
+  var el = (node && node.closest) ? node.closest('.tl-item[data-kind], .sup-cal .cd[data-day]') : null;
   if(!el) return;
   lpCancel();
   lpNode = el;
   lpFrom = { x: x, y: y };
   el.classList.add('pressing');
   lpTimer = setTimeout(function(){
-    var kind = el.dataset.kind, id = el.dataset.id;
+    var kind = el.dataset.kind, id = el.dataset.id, day = el.dataset.day;
     lpTimer = null; lpFrom = null; lpNode = null;
+    lpFiredAt = Date.now();   /* 标记长按已触发，吞掉手指抬起时系统补发的 click */
     el.classList.remove('pressing');
     if(navigator.vibrate){ try{ navigator.vibrate(14); }catch(err){} }
+    if(day){ openSupDayDetail(day); return; }
     openTlActions(kind, id);
   }, 460);
 }
@@ -5580,7 +5743,11 @@ window.addEventListener('scroll', lpCancel, true);
 
 /* 长按记录时不弹系统菜单 */
 document.addEventListener('contextmenu', function(e){
-  if(e.target && e.target.closest && e.target.closest('.tl-item[data-kind]')) e.preventDefault();
+  if(e.target && e.target.closest && e.target.closest('.tl-item[data-kind], .sup-cal .cd[data-day]')) e.preventDefault();
+});
+/* 长按目标不进入系统文本选择，避免选中高亮把背景压黑 */
+document.addEventListener('selectstart', function(e){
+  if(e.target && e.target.closest && e.target.closest('.tl-item[data-kind], .sup-cal .cd[data-day]')) e.preventDefault();
 });
 
 /* ---- 动作映射表 ----
@@ -5611,6 +5778,7 @@ var ACTS = {
     else if(v === 'supplement') openSupplementSheet();
     else if(v === 'feeling') openFeelingForm();
     else if(v === 'bag'){
+      closeSheet();
       birthPane = 'bag';
       currentTab = 'birth';
       render();
@@ -5690,7 +5858,7 @@ var ACTS = {
     if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
   },
 
-  /* ---- 补剂打卡：勾选 / 新增 / 删除 ---- */
+  /* ---- 补剂打卡：勾选 / 新增 / 删除 / 更早记录 ---- */
   'sup-toggle': function(el){
     var sid = el.dataset.id;
     if(!sid) return;
@@ -5705,6 +5873,21 @@ var ACTS = {
     saveState();
     refreshSupplementSheet();
     render();
+  },
+  'sup-history': function(){
+    supHistoryOpen = !supHistoryOpen;
+    refreshSupplementSheet();
+  },
+  'sup-hist-prev': function(){
+    supHistMonth = supShiftMonth(supHistMonth || todayStr().slice(0, 7), -1);
+    refreshSupplementSheet();
+  },
+  'sup-hist-next': function(){
+    var cur = todayStr().slice(0, 7);
+    var next = supShiftMonth(supHistMonth || cur, 1);
+    if(next > cur) return;
+    supHistMonth = next;
+    refreshSupplementSheet();
   },
   'sup-add': function(){
     var inp = $('#supName');
@@ -5947,6 +6130,20 @@ var ACTS = {
     var pv = pickProvince, c = pickCity, cb = pickRegionCb;
     closePickSheet();
     if(typeof cb === 'function') cb(pv, c);
+  },
+  /* ---- 产检表单：检查项目选择（单选卡片，复用二级弹层） ---- */
+  'pick-exam-type': function(el){
+    openExamTypePicker(el.dataset.type || '', function(key){
+      el.dataset.type = key;
+      el.value = examTypeText(key);
+      rebuildExamItems(key);
+    });
+  },
+  'pick-etype-sel': function(el){
+    var key = el.dataset.v;
+    var cb = pickExamCb;
+    closePickSheet();
+    if(typeof cb === 'function') cb(key);
   },
   'close-pick-sheet': function(){
     closePickSheet();
@@ -6211,6 +6408,8 @@ var ACTS = {
 
 /* ---- 统一的点击分发：认领 data-act，查表执行 ---- */
 document.addEventListener('click', function(e){
+  /* 长按触发后，手指抬起时 WebView 会补发一次 click（常落在刚弹出的遮罩上），直接忽略 */
+  if(lpFiredAt && Date.now() - lpFiredAt < 450){ lpFiredAt = 0; return; }
   var el = e.target.closest('[data-act]');
   if(!el) return;
   var fn = ACTS[el.dataset.act];
