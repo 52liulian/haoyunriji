@@ -83,6 +83,155 @@ public class MainActivity extends Activity {
      */
     private static ValueCallback<Uri[]> pendingFileCallback;
 
+    /** 桌面组件点击时带的 Tab 参数名（home / metrics / exams / timeline） */
+    static final String EXTRA_TAB = "tab";
+
+    /** 桌面组件点击时带的页面内快捷动作参数名（supp / add-weight） */
+    static final String EXTRA_ACTION = "action";
+
+    /** 待应用的 Tab：页面尚未加载完时先存着，由 onPageFinished 补应用 */
+    private String pendingTab;
+
+    /** 待应用的快捷动作：与 pendingTab 同机制，页面就绪后再执行 */
+    private String pendingAction;
+
+    /**
+     * 从启动 Intent 里取出组件点击的目标 Tab。
+     *
+     * @param intent 启动本 Activity 的 Intent，可为 null
+     * @return Tab 名；没有或非法时返回 null
+     */
+    private String readTabExtra(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String tab = intent.getStringExtra(EXTRA_TAB);
+        if (tab == null) {
+            return null;
+        }
+        if ("home".equals(tab) || "metrics".equals(tab)
+                || "exams".equals(tab) || "timeline".equals(tab)
+                || "birth".equals(tab)) {
+            return tab;
+        }
+        return null;
+    }
+
+    /**
+     * 把待应用的 Tab 交给页面（调用页面暴露的 window.__openTab）。
+     * 页面可能尚未就绪（Activity 重建后 WebView 恢复状态不会触发 onPageFinished），
+     * 因此按返回结果判断是否成功，失败就延时重试，最多 8 次。
+     */
+    private void applyPendingTab() {
+        applyPendingTab(0);
+    }
+
+    private void applyPendingTab(final int attempt) {
+        if (pendingTab == null || webView == null) {
+            return;
+        }
+        final String tab = pendingTab;
+        webView.post(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) {
+                    return;
+                }
+                webView.evaluateJavascript(
+                        "(function(){if(!window.__openTab)return 'no';window.__openTab('"
+                                + tab + "');return 'ok';})()",
+                        new ValueCallback<String>() {
+                            @Override
+                            public void onReceiveValue(String v) {
+                                if (v != null && v.contains("ok")) {
+                                    pendingTab = null;
+                                } else if (attempt < 8 && webView != null) {
+                                    webView.postDelayed(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            applyPendingTab(attempt + 1);
+                                        }
+                                    }, 350);
+                                } else {
+                                    pendingTab = null;
+                                }
+                            }
+                        });
+            }
+        });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        /* Activity 已在前台时点桌面组件：切到目标 Tab */
+        setIntent(intent);
+        pendingTab = readTabExtra(intent);
+        pendingAction = readActionExtra(intent);
+        applyPendingTab();
+        applyPendingAction();
+    }
+
+    /**
+     * 从启动 Intent 里取出组件点击的页面内快捷动作。
+     *
+     * @param intent 启动本 Activity 的 Intent，可为 null
+     * @return 动作名；没有或不在白名单内时返回 null
+     */
+    private String readActionExtra(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        String action = intent.getStringExtra(EXTRA_ACTION);
+        if ("supp".equals(action) || "add-weight".equals(action) || "bag".equals(action)) {
+            return action;
+        }
+        return null;
+    }
+
+    /**
+     * 把待执行的快捷动作交给页面（调用页面暴露的 window.__openAction）。
+     * 需在 Tab 切换之后执行，让弹层落在正确的页面上；同样带就绪重试。
+     */
+    private void applyPendingAction() {
+        applyPendingAction(0);
+    }
+
+    private void applyPendingAction(final int attempt) {
+        if (pendingAction == null || webView == null) {
+            return;
+        }
+        final String action = pendingAction;
+        webView.post(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) {
+                    return;
+                }
+                webView.evaluateJavascript(
+                        "(function(){if(!window.__openAction)return 'no';"
+                                + "window.__openAction('" + action + "');return 'ok';})()",
+                        new ValueCallback<String>() {
+                            @Override
+                            public void onReceiveValue(String v) {
+                                if (v != null && v.contains("ok")) {
+                                    pendingAction = null;
+                                } else if (attempt < 8 && webView != null) {
+                                    webView.postDelayed(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            applyPendingAction(attempt + 1);
+                                        }
+                                    }, 350);
+                                } else {
+                                    pendingAction = null;
+                                }
+                            }
+                        });
+            }
+        });
+    }
+
     @Override
     @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,6 +272,13 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return openExternalScheme(request == null ? null : request.getUrl().toString());
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                /* 页面就绪后补上桌面组件带过来的目标 Tab（冷启动场景） */
+                applyPendingTab();
+                applyPendingAction();
+            }
         });
 
         // 文件选择器 + JS 弹窗支持
@@ -138,6 +294,10 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null) {
             webView.loadUrl("file:///android_asset/index.html");
         }
+
+        // 桌面组件点击带来的目标 Tab，页面加载完成后由 onPageFinished 应用
+        pendingTab = readTabExtra(getIntent());
+        pendingAction = readActionExtra(getIntent());
 
         // 启动时申请相册读取权限（小米等国产 ROM 对侧载应用默认不授权）
         requestReadPermission();
@@ -253,7 +413,7 @@ public class MainActivity extends Activity {
      */
     private void refreshWidget() {
         try {
-            HaoyunWidgetProvider.refreshAll(this);
+            WidgetData.refreshAll(this);
         } catch (Exception ignored) {
             /* 忽略 */
         }
@@ -267,7 +427,7 @@ public class MainActivity extends Activity {
         if (webView == null) {
             return;
         }
-        final boolean pinned = HaoyunWidgetProvider.isPinned(this);
+        final boolean pinned = WidgetData.isAnyPinned(this);
         webView.post(new Runnable() {
             @Override
             public void run() {
@@ -736,10 +896,10 @@ public class MainActivity extends Activity {
 
         /* ==================== 桌面组件桥 ==================== */
 
-        /** 桌面组件是否已添加到桌面（以系统查询为准，不用本地偏好） */
+        /** 桌面组件是否已添加到桌面（三种尺寸任一存在即算，以系统查询为准） */
         @JavascriptInterface
         public boolean isWidgetPinned() {
-            return HaoyunWidgetProvider.isPinned(MainActivity.this);
+            return WidgetData.isAnyPinned(MainActivity.this);
         }
 
         /* ==================== 高频流水：logs 增量接口 ==================== */
@@ -1488,6 +1648,9 @@ public class MainActivity extends Activity {
         super.onResume();
         // 从桌面 pin 确认框 / 外部返回时，把最新组件状态推给页面，刷新入口标签
         notifyWidgetStatus();
+        /* Activity 重建 / 页面恢复后补应用组件点击带来的 Tab 与快捷动作 */
+        applyPendingTab();
+        applyPendingAction();
     }
 
     @Override

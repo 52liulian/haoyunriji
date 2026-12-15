@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面组件配色（浅色）：与概览页头部 hero 同一套色板 -->
+<resources>
+    <!-- 卡面渐变：粉 → 米 → 淡绿 -->
+    <color name="wk_bg_start">#ffdfe7</color>
+    <color name="wk_bg_center">#fff3e9</color>
+    <color name="wk_bg_end">#e9f6f0</color>
+    <!-- 右上角装饰圆 / 胶囊 / 进度条轨道 -->
+    <color name="wk_decor">#75FFFFFF</color>
+    <color name="wk_pill_bg">#B8FFFFFF</color>
+    <color name="wk_track">#C7FFFFFF</color>
+    <!-- 进度条填充：粉 → 玫 → 橙 -->
+    <color name="wk_bar_start">#f2a3b3</color>
+    <color name="wk_bar_center">#e8899b</color>
+    <color name="wk_bar_end">#eaa96c</color>
+    <!-- 文字 -->
+    <color name="wk_text">#3e323a</color>
+    <color name="wk_text_unit">#7d6670</color>
+    <color name="wk_text_sub">#8b7278</color>
+    <color name="wk_text_muted">#a08a90</color>
+    <color name="wk_pill_text">#9c5a6c</color>
+</resources>

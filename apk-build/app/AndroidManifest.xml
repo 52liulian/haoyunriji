@@ -2,8 +2,8 @@
 <!-- 应用清单：声明包名、版本、图标与主活动 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.liulian.haoyun"
-    android:versionCode="14"
-    android:versionName="1.7.0">
+    android:versionCode="15"
+    android:versionName="1.7.1">
 
     <!-- 相册读取权限：Android 13+ 用 READ_MEDIA_IMAGES，12 及以下用 READ_EXTERNAL_STORAGE。
          小米等国产 ROM 对侧载应用默认不授权，运行时会弹框申请 -->
@@ -51,6 +51,44 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/haoyun_widget_info" />
+        </receiver>
+
+        <!-- 桌面组件 · 精简条（4×1） -->
+        <receiver
+            android:name=".HaoyunCompactWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label_compact"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/haoyun_widget_compact_info" />
+        </receiver>
+
+        <!-- 桌面组件 · 今日打卡（2×2） -->
+        <receiver
+            android:name=".HaoyunTodayWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label_today"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/haoyun_widget_today_info" />
+        </receiver>
+        <!-- 跨天 / 改时间 / 换时区时刷新组件，避免孕周与日期停在昨天 -->
+        <receiver
+            android:name=".WidgetTickReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>

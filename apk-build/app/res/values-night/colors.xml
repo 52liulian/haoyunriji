@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面组件配色（深色）：深壁纸 / 夜间模式下降低亮度，文字反相为米白 -->
+<resources>
+    <color name="wk_bg_start">#43343c</color>
+    <color name="wk_bg_center">#3d343a</color>
+    <color name="wk_bg_end">#333c39</color>
+    <color name="wk_decor">#12FFFFFF</color>
+    <color name="wk_pill_bg">#28FFFFFF</color>
+    <color name="wk_track">#33FFFFFF</color>
+    <color name="wk_bar_start">#d98fa4</color>
+    <color name="wk_bar_center">#c97e91</color>
+    <color name="wk_bar_end">#c9946a</color>
+    <color name="wk_text">#f2e8ea</color>
+    <color name="wk_text_unit">#cdbcc1</color>
+    <color name="wk_text_sub">#bfaab0</color>
+    <color name="wk_text_muted">#a89a9f</color>
+    <color name="wk_pill_text">#e8b3c0</color>
+</resources>

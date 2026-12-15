@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">好孕日记</string>
-    <!-- 桌面组件：小组件列表里显示的名称与简介 -->
+    <!-- 桌面组件 4×2：孕周主卡 -->
     <string name="widget_label">好孕日记 · 孕周</string>
-    <string name="widget_desc">在桌面显示当前孕周、距预产期天数与预产期</string>
+    <string name="widget_desc">桌面显示孕周、距预产期、下次产检与孕期进度</string>
+    <!-- 桌面组件 4×1：精简条 -->
+    <string name="widget_label_compact">好孕日记 · 精简孕周</string>
+    <string name="widget_desc_compact">一行显示当前孕周与孕期进度</string>
+    <!-- 桌面组件 2×2：今日 -->
+    <string name="widget_label_today">好孕日记 · 今日打卡</string>
+    <string name="widget_desc_today">今日补剂打卡进度与最新体重、较孕前增重</string>
 </resources>

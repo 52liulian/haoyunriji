@@ -1,13 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面组件背景：复用概览页头部 hero 的渐变（135° 粉 → 米 → 淡绿）+ 24dp 圆角 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <corners android:radius="20dp" />
-    <gradient
-        android:angle="315"
-        android:startColor="#ffdfe7"
-        android:centerColor="#fff3e9"
-        android:centerX="0.56"
-        android:endColor="#e9f6f0"
-        android:type="linear" />
-</shape>
+<!--
+  桌面组件背景：与概览页头部 hero 完全对齐
+  1. 底层：135° 粉 → 米 → 淡绿渐变，24dp 圆角（颜色见 values/colors.xml，深色模式走 values-night）
+  2. 上层：右上角 46% 白的装饰圆（对应 hero::after），轻微越界模拟被卡片边缘裁切
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="@color/wk_bg_start"
+                android:centerColor="@color/wk_bg_center"
+                android:centerX="0.56"
+                android:endColor="@color/wk_bg_end"
+                android:type="linear" />
+        </shape>
+    </item>
+
+    <item
+        android:width="150dp"
+        android:height="150dp"
+        android:top="-14dp"
+        android:right="-14dp"
+        android:gravity="top|right">
+        <shape android:shape="oval">
+            <solid android:color="@color/wk_decor" />
+        </shape>
+    </item>
+
+</layer-list>

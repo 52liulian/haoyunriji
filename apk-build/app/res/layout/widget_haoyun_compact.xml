@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面组件 · 精简条（4×1）：只留孕周、距预产期与进度，适合放在桌面顶部 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wcRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg_plain"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="bottom">
+
+        <TextView
+            android:id="@+id/wcWeekNum"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="24"
+            android:textColor="@color/wk_text"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="2dp"
+            android:paddingBottom="2dp"
+            android:text="周"
+            android:textColor="@color/wk_text_unit"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/wcDayNum"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="4"
+            android:textColor="@color/wk_text"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="2dp"
+            android:paddingBottom="2dp"
+            android:text="天"
+            android:textColor="@color/wk_text_unit"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/wcPct"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingBottom="2dp"
+            android:text="25%"
+            android:textColor="@color/wk_text_muted"
+            android:textSize="12sp"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/wcMeta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="距预产期还有 108 天"
+        android:textColor="@color/wk_text_sub"
+        android:textSize="11sp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:includeFontPadding="false" />
+
+    <ProgressBar
+        android:id="@+id/wcProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="7dp"
+        android:max="100"
+        android:progress="25"
+        android:progressDrawable="@drawable/widget_progress"
+        android:progressTint="@null"
+        android:progressBackgroundTint="@null" />
+
+</LinearLayout>

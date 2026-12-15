@@ -36,7 +36,7 @@ bak/
 src/
 *.apk
 *.py
-
+*tmp*.png
 # Android 构建环境：SDK、签名密钥、assets 副本与中间产物不入库
 apk-build/sdk/
 apk-build/release.keystore

@@ -1629,6 +1629,45 @@ var metricPane = 'lab';   // 指标页内部分段：lab（血值） / weight（
 var birthPane = 'dad';    // 生育页内部分段：dad（爸爸行动清单） / guide（出生办理指南）
 
 /**
+ * 供原生层切换 Tab：桌面组件点击后由 MainActivity 通过 evaluateJavascript 调用。
+ * @param {string} tab home / metrics / exams / timeline / birth
+ * @returns {void}
+ */
+window.__openTab = function(tab){
+  if(!tab) return;
+  if(tab !== 'home' && tab !== 'metrics' && tab !== 'exams'
+     && tab !== 'timeline' && tab !== 'birth') return;
+  if(typeof closeSheet === 'function') closeSheet();   // 组件跳转时先收起已打开的弹层
+  currentTab = tab;
+  render();
+  window.scrollTo(0, 0);
+};
+
+/**
+ * 供原生层执行页面内快捷动作：桌面组件分区点击后由 MainActivity 调用。
+ * @param {string} action supp（补剂打卡）/ add-weight（体重录入）/ bag（待产包）
+ * @returns {void}
+ */
+window.__openAction = function(action){
+  if(!action) return;
+  if(action === 'supp'){ openSupplementSheet(); return; }
+  if(action === 'add-weight'){
+    currentTab = 'metrics';
+    metricPane = 'weight';
+    render();
+    setTimeout(function(){ openWeightForm(null, todayStr()); }, 60);
+    return;
+  }
+  if(action === 'bag'){
+    if(typeof closeSheet === 'function') closeSheet();
+    currentTab = 'birth';
+    birthPane = 'bag';
+    render();
+    window.scrollTo(0, 0);
+  }
+};
+
+/**
  * 空态卡片：图标 + 标题 + 说明 + 可选主动作。
  *
  * @param {Object} o {title 标题, desc 说明, action:{label 按钮文案, act 动作名, tab?, pane?}}
@@ -3112,11 +3151,15 @@ function viewSettings(){
     html += '<div class="card">';
     if(ws.pinned){
       html += '<div class="set-row"><span class="k">桌面组件</span><span class="v" style="color:var(--accent)">已添加到桌面</span></div>'
-           +  '<p class="placeholder-note" style="margin-top:6px">桌面已显示孕周、距预产期与孕期进度；在 App 里记录后会自动刷新。</p>';
+           +  '<p class="placeholder-note" style="margin-top:6px">桌面已显示孕周、距预产期与孕期进度；在 App 里记录后会自动刷新。</p>'
+           +  '<p class="placeholder-note" style="margin-top:4px">还可以再加另外两种：<b>精简孕周（4×1）</b>只占一行，<b>今日打卡（2×2）</b>显示补剂打卡与体重变化。</p>';
     }else{
       html += '<div class="set-row"><span class="k">桌面组件</span><span class="v">未添加</span></div>'
-           +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记 · 孕周」→ 拖到桌面即可。'
-           +  '添加后不用打开 App 也能看到孕周。</p>';
+           +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记」，三种尺寸按需拖到桌面：</p>'
+           +  '<p class="placeholder-note" style="margin-top:4px">· <b>孕周（4×2）</b>孕周、距预产期、下次产检与进度<br>'
+           +  '· <b>精简孕周（4×1）</b>只占一行，看孕周与进度<br>'
+           +  '· <b>今日打卡（2×2）</b>补剂打卡与体重变化</p>'
+           +  '<p class="placeholder-note" style="margin-top:4px">添加后不用打开 App 也能看到，App 内记录会自动刷新。</p>';
     }
     html += '</div>';
   }

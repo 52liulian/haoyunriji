@@ -5,7 +5,7 @@
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="999dp" />
-            <solid android:color="#C7FFFFFF" />
+            <solid android:color="@color/wk_track" />
         </shape>
     </item>
 
@@ -15,9 +15,9 @@
                 <corners android:radius="999dp" />
                 <gradient
                     android:angle="0"
-                    android:startColor="#f2a3b3"
-                    android:centerColor="#e8899b"
-                    android:endColor="#eaa96c"
+                    android:startColor="@color/wk_bar_start"
+                    android:centerColor="@color/wk_bar_center"
+                    android:endColor="@color/wk_bar_end"
                     android:type="linear" />
             </shape>
         </clip>

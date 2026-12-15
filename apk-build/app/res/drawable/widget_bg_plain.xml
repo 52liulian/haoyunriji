@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 桌面组件背景（无装饰圆）：给 4×1 这类细长组件用，避免圆被拉变形 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="20dp" />
+    <gradient
+        android:angle="315"
+        android:startColor="@color/wk_bg_start"
+        android:centerColor="@color/wk_bg_center"
+        android:centerX="0.56"
+        android:endColor="@color/wk_bg_end"
+        android:type="linear" />
+</shape>
