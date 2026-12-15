@@ -2277,7 +2277,9 @@ function regionText(pv, c){
 }
 
 function viewBirth(){
-  var html = '<div class="seg-tabs">'
+  var html = '<div class="sec-title"><h3>待产</h3>'
+    + '<button class="link" data-act="birth-sheet-open">一页纸</button></div>'
+    + '<div class="seg-tabs">'
     + '<button data-act="birth-pane" data-pane="dad" class="' + (birthPane === 'dad' ? 'active' : '') + '">爸爸清单</button>'
     + '<button data-act="birth-pane" data-pane="guide" class="' + (birthPane === 'guide' ? 'active' : '') + '">出生指南</button>'
     + '<button data-act="birth-pane" data-pane="hospital" class="' + (birthPane === 'hospital' ? 'active' : '') + '">医院信息</button>'
@@ -3010,8 +3012,11 @@ function viewTimeline(){
   evs.forEach(function(ev){ counts[ev.kind] = (counts[ev.kind] || 0) + 1; });
 
   var html = '<div class="sec-title"><h3>孕期时间线</h3>'
-           + '<span id="tlCount" style="font-size:12px;color:var(--ink3)">'
-           + tlCountText(tlFiltered(evs).length) + '</span></div>';
+           + '<div style="display:flex;align-items:baseline;gap:14px">'
+           +   '<button class="link" data-act="stage-review-open">回顾</button>'
+           +   '<span id="tlCount" style="font-size:12px;color:var(--ink3)">'
+           +   tlCountText(tlFiltered(evs).length) + '</span>'
+           + '</div></div>';
 
   if(!evs.length) return html + tlListHtml();
 
@@ -4174,6 +4179,833 @@ function openExamSummary(){
       + '<button class="btn btn-primary" style="flex:1" data-act="exam-summary-save">保存图片</button>'
       + '</div>');
   });
+}
+/* ==================================================================
+   11.7 孕期输出（v1.7.4）：入院待产一页纸 + 孕期阶段回顾长图
+   ------------------------------------------------------------------
+   两项都是「只读输出」：不改表、不动原生层、不加权限，只把已有记录
+   排成一张图。画布规范沿用 11.6 产检小结：
+   · 版式一律按 720 逻辑宽书写，导出默认 ×3 高清，超 4 MB 内部降 ×2；
+   · 一页纸固定 A4 比例（720 × 1018），永远一页，靠条数上限收敛内容；
+   · 阶段回顾高度随记录量浮动，逻辑总高上限 6000 px。
+   医学红线：只呈现用户自己填写的事实与时间差，不下结论；
+   两图页脚固定免责，任何情况下都画。
+   ================================================================== */
+var birthSheetData = null;           /* 最近一次生成的一页纸 dataURL */
+var stageReviewData = null;          /* 最近一次生成的阶段回顾 dataURL */
+
+var PO_FONT = CARD_FONT;             /* 与孕周卡片、产检小结同一套字体栈 */
+var PO_INK = '#3e323a', PO_MUTED = '#8b7278', PO_SOFT = '#a58d93';
+var PO_FAINT = '#b3a3a9', PO_GOOD = '#3f7f57', PO_WARN = '#b5762a';
+var PO_DEEP = '#b3607a', PO_HAIR = 'rgba(62,50,58,.09)';
+
+var PO_RESULT = { ok: '正常', warn: '需复查', bad: '异常' };
+
+/**
+ * 文本超宽时按当前字体裁成「…」，给固定宽度的表格行用。
+ * @param {CanvasRenderingContext2D} ctx 画布上下文
+ * @param {string} s 原始文本
+ * @param {number} maxW 允许的最大宽度（逻辑像素）
+ * @param {string} font CSS font 简写（用于量宽）
+ * @returns {string} 放得下就原样返回，否则截断加省略号
+ */
+function poClip(ctx, s, maxW, font){
+  ctx.font = font;
+  var t = String(s == null ? '' : s);
+  if(ctx.measureText(t).width <= maxW) return t;
+  while(t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+/* ==================================================================
+   11.7.1 入院待产一页纸（A4 固定版式）
+   ================================================================== */
+var BS_W = 720, BS_H = 1018;         /* A4 210 × 297 等比，导出 ×3 = 2160 × 3054 */
+var BS_MX = 28;                      /* 卡片外边距 */
+var BS_X0 = 64, BS_X1 = 656;         /* 卡内文字左右边界 */
+var BS_MAX_PENDING = 12;             /* 未备清单最多列 12 条，其余折叠 */
+
+/**
+ * 聚合入院待产一页纸所需数据。
+ * 缺项不做拦截——入院场景下图必须能出，缺的内容用空态文案提示去补。
+ * @returns {Object} { name, today, gest, edd, toEdd, stage, hospital, bag, exam, followUps }
+ */
+function buildBirthSheetModel(){
+  var today = todayStr();
+  var g = gestAge(today);
+  var edd = getEdd();
+  var h = state.hospitalCard || {};
+  var bag = bagProgress();
+
+  /* 未备清单：按「证件 → 妈妈 → 宝宝 → 其他」顺序，最多 12 条 */
+  var pending = [];
+  BAG_CATS.forEach(function(c){
+    bagListFor(c.k).forEach(function(it){
+      if(!state.deliveryBag.checked[it.id]) pending.push(it.name);
+    });
+  });
+  var pendingTotal = pending.length;
+  if(pending.length > BS_MAX_PENDING) pending = pending.slice(0, BS_MAX_PENDING);
+
+  var cats = BAG_CATS.map(function(c){
+    var list = bagListFor(c.k);
+    var done = list.filter(function(it){ return state.deliveryBag.checked[it.id]; }).length;
+    return { name: c.name, done: done, total: list.length };
+  });
+
+  var exams = sortedExams();          /* 日期倒序 */
+  var latest = exams.length ? exams[0] : null;
+
+  return {
+    name: (state.profile.name || '').trim(),
+    today: today,
+    gest: g,
+    edd: edd,
+    toEdd: edd ? Math.round((d2n(edd) - d2n(today)) / DAY) : null,
+    stage: g ? stageOf(g.days).name : '',
+    hospital: {
+      name: String(h.hospital || '').trim(),
+      doctor: String(h.doctor || '').trim(),
+      dept: String(h.dept || '').trim(),
+      phone: String(h.phone || '').trim(),
+      parking: String(h.parking || '').trim()
+    },
+    bag: {
+      done: bag.done,
+      total: bag.total,
+      cats: cats,
+      pending: pending,
+      pendingTotal: pendingTotal
+    },
+    exam: latest ? {
+      date: latest.date,
+      type: typeLabel(latest.type),
+      result: latest.result || '',
+      hospital: latest.hospital || ''
+    } : null,
+    followUps: pendingFollowUps().slice(0, 2)
+  };
+}
+
+/**
+ * 画入院待产一页纸（固定 A4 版式，不随数据量变化）。
+ * @param {Object} d buildBirthSheetModel() 的返回值
+ * @param {number} [scale=3] 导出倍率
+ * @returns {HTMLCanvasElement} 已画好的画布
+ */
+function bsDraw(d, scale){
+  var S = scale || 3;
+  var cv = document.createElement('canvas');
+  cv.width = BS_W * S;
+  cv.height = BS_H * S;
+  cv.style.width = BS_W + 'px';
+  cv.style.height = BS_H + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(S, 0, 0, S, 0, 0);   /* 之后所有坐标仍按 720 × 1018 逻辑尺寸书写 */
+
+  /* ---------- 背景：与首页 hero、孕周卡片同一套渐变 ---------- */
+  var bg = ctx.createLinearGradient(0, 0, BS_W, BS_H);
+  bg.addColorStop(0, '#ffdfe7');
+  bg.addColorStop(0.45, '#fff3e9');
+  bg.addColorStop(1, '#e9f6f0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, BS_W, BS_H);
+
+  ctx.fillStyle = 'rgba(255,255,255,.32)';
+  ctx.beginPath(); ctx.arc(700, 30, 180, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.24)';
+  ctx.beginPath(); ctx.arc(20, BS_H - 40, 190, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,.88)';
+  roundRect(ctx, BS_MX, BS_MX, BS_W - BS_MX * 2, BS_H - BS_MX * 2, 32);
+  ctx.fill();
+
+  var y = 64;
+
+  /* ---------- 1. 页头 ---------- */
+  var lg = ctx.createLinearGradient(BS_X0, y, BS_X0 + 40, y + 40);
+  lg.addColorStop(0, '#f3a0b1');
+  lg.addColorStop(1, '#e8899b');
+  ctx.fillStyle = lg;
+  roundRect(ctx, BS_X0, y, 40, 40, 12);
+  ctx.fill();
+  esText(ctx, '孕', BS_X0 + 20, y + 21, '700 20px ' + PO_FONT, '#fff', 'center', 'middle');
+  esText(ctx, '好孕日记', BS_X0 + 52, y + 16, '600 17px ' + PO_FONT, PO_INK);
+  esText(ctx, 'HAOYUN  JOURNAL', BS_X0 + 53, y + 34, '500 10px ' + PO_FONT, PO_FAINT);
+  esText(ctx, '生成于 ' + d.today, BS_X1, y + 18, '500 11px ' + PO_FONT, PO_SOFT, 'right');
+  y += 40 + 20;
+
+  /* ---------- 2. 主标题 ---------- */
+  esText(ctx, '入院待产一页纸', BS_X0, y + 30, '700 30px ' + PO_FONT, PO_INK);
+  if(d.name) esText(ctx, d.name, BS_X1, y + 28, '500 13px ' + PO_FONT, PO_SOFT, 'right');
+  y += 38;
+  esText(ctx, '打印出来放进待产包，入院时对照', BS_X0, y + 12, '500 11.5px ' + PO_FONT, PO_MUTED);
+  y += 18 + 14;
+  ctx.strokeStyle = PO_HAIR; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(BS_X0, y); ctx.lineTo(BS_X1, y); ctx.stroke();
+  y += 18;
+
+  /* ---------- 3. 四格信息条 ---------- */
+  var cellW = (BS_X1 - BS_X0) / 4;
+  ctx.fillStyle = 'rgba(255,255,255,.72)';
+  roundRect(ctx, BS_X0, y, BS_X1 - BS_X0, 74, 18);
+  ctx.fill();
+
+  var leftTxt = d.toEdd === null ? '—'
+              : d.toEdd > 0 ? ('还有 ' + d.toEdd + ' 天')
+              : d.toEdd === 0 ? '就是今天'
+              : ('已超 ' + (-d.toEdd) + ' 天');
+  var info = [
+    { k: '当前孕周',
+      v: d.gest ? (d.gest.w + ' 周 +' + d.gest.d + ' 天') : '未设置',
+      s: d.gest ? ('已孕 ' + d.gest.days + ' 天') : '待填末次月经' },
+    { k: '预产期', v: d.edd || '未设置', s: d.edd ? '按末次月经推算' : '' },
+    { k: '距预产期', v: leftTxt, s: d.edd ? '' : '待填末次月经' },
+    { k: '阶段', v: d.stage || '—', s: '入院前对照' }
+  ];
+  info.forEach(function(it, i){
+    var cx = BS_X0 + i * cellW;
+    if(i > 0){
+      ctx.strokeStyle = 'rgba(62,50,58,.07)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, y + 14); ctx.lineTo(cx, y + 60); ctx.stroke();
+    }
+    esText(ctx, it.k, cx + 16, y + 22, '500 10.5px ' + PO_FONT, PO_FAINT);
+    esText(ctx, it.v, cx + 16, y + 45, '700 15px ' + PO_FONT, PO_INK);
+    if(it.s) esText(ctx, it.s, cx + 16, y + 62, '500 10px ' + PO_FONT, PO_SOFT);
+  });
+  y += 74 + 22;
+
+  /* ---------- 4. 医院信息 ---------- */
+  esText(ctx, '医院信息', BS_X0, y + 14, '600 13.5px ' + PO_FONT, PO_INK);
+  esText(ctx, '待产页可修改', BS_X1, y + 14, '500 10px ' + PO_FONT, PO_FAINT, 'right');
+  y += 22;
+
+  var hBoxH = 146;
+  ctx.fillStyle = 'rgba(255,255,255,.72)';
+  roundRect(ctx, BS_X0, y, BS_X1 - BS_X0, hBoxH, 18);
+  ctx.fill();
+
+  var hx = BS_X0 + 18, hw = BS_X1 - BS_X0 - 36;
+  var h = d.hospital;
+  if(h.name || h.doctor || h.dept || h.phone || h.parking){
+    esText(ctx, h.name || '医院未填写', hx, y + 32, '700 17px ' + PO_FONT, h.name ? PO_INK : PO_SOFT);
+    var line1 = [];
+    if(h.doctor) line1.push('医生 ' + h.doctor);
+    if(h.dept)   line1.push(h.dept);
+    if(line1.length){
+      esText(ctx, poClip(ctx, line1.join(' · '), hw, '500 11.5px ' + PO_FONT),
+             hx, y + 54, '500 11.5px ' + PO_FONT, PO_MUTED);
+    }
+    if(h.parking){
+      esText(ctx, poClip(ctx, '停车 / 路线 ' + h.parking, hw, '500 11.5px ' + PO_FONT),
+             hx, y + 74, '500 11.5px ' + PO_FONT, PO_MUTED);
+    }
+  }else{
+    esText(ctx, '未填写医院信息', hx, y + 32, '600 16px ' + PO_FONT, PO_SOFT);
+    esText(ctx, '在待产页「医院信息」里补上医院、急诊电话与路线，入院时能省很多事',
+           hx, y + 56, '500 11px ' + PO_FONT, PO_SOFT);
+  }
+
+  /* 急诊电话：高亮块，打印出来后一眼能找到 */
+  var phY = y + 86;
+  ctx.fillStyle = 'rgba(232,137,155,.13)';
+  roundRect(ctx, hx, phY, hw, 44, 14);
+  ctx.fill();
+  esText(ctx, '急诊电话', hx + 16, phY + 16, '500 10px ' + PO_FONT, PO_SOFT);
+  esText(ctx, h.phone || '未填写', hx + 16, phY + 37,
+         h.phone ? ('700 20px ' + PO_FONT) : ('600 15px ' + PO_FONT),
+         h.phone ? PO_DEEP : PO_FAINT);
+  esText(ctx, '情况紧急请直接拨打 120', hx + hw - 16, phY + 26,
+         '500 10.5px ' + PO_FONT, PO_FAINT, 'right', 'middle');
+  y += hBoxH + 20;
+
+  /* ---------- 5. 待产包 ---------- */
+  var bpct = d.bag.total ? Math.round(d.bag.done / d.bag.total * 100) : 0;
+  esText(ctx, '待产包', BS_X0, y + 14, '600 13.5px ' + PO_FONT, PO_INK);
+  esText(ctx, '已备 ' + d.bag.done + ' / ' + d.bag.total
+             + (d.bag.pendingTotal ? (' · 未备 ' + d.bag.pendingTotal + ' 项') : ' · 全部已备'),
+         BS_X1, y + 14, '500 11px ' + PO_FONT,
+         d.bag.pendingTotal ? PO_MUTED : PO_GOOD, 'right');
+  y += 22;
+
+  ctx.fillStyle = 'rgba(62,50,58,.08)';
+  roundRect(ctx, BS_X0, y, BS_X1 - BS_X0, 10, 5);
+  ctx.fill();
+  if(bpct > 0){
+    var pg = ctx.createLinearGradient(BS_X0, 0, BS_X1, 0);
+    pg.addColorStop(0, '#f3a0b1');
+    pg.addColorStop(1, '#eaa96c');
+    ctx.fillStyle = pg;
+    roundRect(ctx, BS_X0, y, Math.max(10, (BS_X1 - BS_X0) * bpct / 100), 10, 5);
+    ctx.fill();
+  }
+  y += 10 + 12;
+
+  /* 四分类完成情况 */
+  var cw = (BS_X1 - BS_X0) / 4;
+  d.bag.cats.forEach(function(c, i){
+    var done = c.done >= c.total && c.total > 0;
+    esText(ctx, c.name + ' ' + c.done + '/' + c.total, BS_X0 + i * cw, y + 10,
+           '500 11px ' + PO_FONT, done ? PO_GOOD : PO_MUTED);
+  });
+  y += 20 + 8;
+
+  /* 未备清单：两列，最多 12 条 */
+  if(d.bag.pendingTotal === 0){
+    esText(ctx, '全部已备，入院前再对照清单核一遍。', BS_X0, y + 14, '500 11.5px ' + PO_FONT, PO_GOOD);
+    y += 24;
+  }else{
+    var halfW = (BS_X1 - BS_X0) / 2;
+    d.bag.pending.forEach(function(name, i){
+      var col = i % 2, row = Math.floor(i / 2);
+      var tx = BS_X0 + col * halfW;
+      var ty = y + row * 26 + 14;
+      ctx.fillStyle = '#e9b26a';
+      ctx.beginPath(); ctx.arc(tx + 3, ty - 4, 2.4, 0, Math.PI * 2); ctx.fill();
+      esText(ctx, poClip(ctx, name, halfW - 24, '500 11.5px ' + PO_FONT),
+             tx + 12, ty, '500 11.5px ' + PO_FONT, PO_MUTED);
+    });
+    y += Math.ceil(d.bag.pending.length / 2) * 26;
+    if(d.bag.pendingTotal > d.bag.pending.length){
+      esText(ctx, '另有 ' + (d.bag.pendingTotal - d.bag.pending.length) + ' 项未备',
+             BS_X1, y + 12, '500 10px ' + PO_FONT, PO_FAINT, 'right');
+      y += 18;
+    }
+  }
+  y += 18;
+
+  /* ---------- 6. 产检与复查 ---------- */
+  esText(ctx, '产检与复查', BS_X0, y + 14, '600 13.5px ' + PO_FONT, PO_INK);
+  esText(ctx, '最近一次 + 待复查', BS_X1, y + 14, '500 10px ' + PO_FONT, PO_FAINT, 'right');
+  y += 22;
+
+  if(d.exam){
+    esText(ctx, d.exam.date + ' · ' + d.exam.type, BS_X0, y + 14, '600 13px ' + PO_FONT, PO_INK);
+    var meta = [];
+    if(PO_RESULT[d.exam.result]) meta.push(PO_RESULT[d.exam.result]);
+    if(d.exam.hospital) meta.push(d.exam.hospital);
+    if(meta.length){
+      esText(ctx, poClip(ctx, meta.join(' · '), BS_X1 - BS_X0, '500 11px ' + PO_FONT),
+             BS_X0, y + 32, '500 11px ' + PO_FONT, PO_MUTED);
+    }
+    y += 42;
+  }else{
+    esText(ctx, '还没有产检记录', BS_X0, y + 14, '500 11.5px ' + PO_FONT, PO_SOFT);
+    y += 24;
+  }
+
+  if(d.followUps.length){
+    d.followUps.forEach(function(f){
+      var t = f.overdue ? ('已过期 ' + (-f.days) + ' 天')
+            : f.days === 0 ? '就是今天'
+            : ('还有 ' + f.days + ' 天');
+      esText(ctx, '复查', BS_X0, y + 14, '500 10.5px ' + PO_FONT, PO_FAINT);
+      esText(ctx, poClip(ctx, f.date + ' · ' + typeLabel(f.type), BS_X1 - BS_X0 - 150, '500 12px ' + PO_FONT),
+             BS_X0 + 46, y + 14, '500 12px ' + PO_FONT, PO_INK);
+      esText(ctx, t, BS_X1, y + 14, '600 11px ' + PO_FONT,
+             f.overdue ? PO_WARN : PO_DEEP, 'right');
+      y += 24;
+    });
+  }else{
+    esText(ctx, '暂无待复查', BS_X0, y + 14, '500 10.5px ' + PO_FONT, PO_FAINT);
+    y += 22;
+  }
+
+  /* ---------- 7. 页脚（固定在卡片底部，任何情况下都画） ---------- */
+  var fy = BS_H - BS_MX - 88;
+  ctx.strokeStyle = PO_HAIR; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(BS_X0, fy); ctx.lineTo(BS_X1, fy); ctx.stroke();
+
+  esText(ctx, '情况紧急请直接拨打 120，听从产检医生安排。', BS_X0, fy + 22,
+         '600 11.5px ' + PO_FONT, PO_DEEP);
+  esText(ctx, '好孕日记 · 陪伴每一周', BS_X1, fy + 22, '500 10px ' + PO_FONT, '#c0aeb4', 'right');
+  esText(ctx, '本页由「好孕日记」根据你填写的数据生成，只呈现记录与事实，不构成医学判断。',
+         BS_X0, fy + 44, '500 10px ' + PO_FONT, PO_FAINT);
+  esText(ctx, '医院、待产包与复查信息均以你填写的为准，有变动请在 App 内更新后重新生成。',
+         BS_X0, fy + 60, '500 10px ' + PO_FONT, PO_FAINT);
+
+  return cv;
+}
+
+/**
+ * 打开入院待产一页纸：聚合 → ×3 出图 → 弹层预览。
+ * 任何情况都能出图（缺项用空态文案），单张 PNG 超 4 MB 或 ×3 失败时降 ×2。
+ * @returns {void}
+ */
+function openBirthSheet(){
+  var d = buildBirthSheetModel();
+  var cv = null, url = '';
+  try{
+    cv = bsDraw(d, 3);
+    url = cv.toDataURL('image/png');
+  }catch(e){
+    cv = null;
+  }
+  if(!cv || url.length * 0.75 > 4 * 1024 * 1024){
+    try{
+      cv = bsDraw(d, 2);
+      url = cv.toDataURL('image/png');
+    }catch(e2){
+      toast('图片生成失败');
+      return;
+    }
+  }
+  birthSheetData = url;
+
+  openSheet('入院待产一页纸',
+    '<div class="es-preview"><img src="' + url + '" alt="入院待产一页纸"></div>'
+    + '<p class="hint" style="text-align:center">A4 比例 · ' + cv.width + ' × ' + cv.height
+    + ' px · 打印时选 A4 纸张、按原比例</p>',
+    '<div style="display:flex;gap:10px">'
+    + '<button class="btn btn-ghost" style="flex:1" data-act="close-sheet">取消</button>'
+    + '<button class="btn btn-primary" style="flex:1" data-act="birth-sheet-save">保存图片</button>'
+    + '</div>');
+}
+
+/* ==================================================================
+   11.7.2 孕期阶段回顾长图
+   ================================================================== */
+var SR_W = 720, SR_CARD_X = 32, SR_CARD_W = 656, SR_PAD = 44;
+var SR_X0 = SR_CARD_X + SR_PAD, SR_X1 = SR_CARD_X + SR_CARD_W - SR_PAD;   /* 76 → 644 */
+var SR_ROW = 30, SR_MAX_H = 6000;
+
+/* 三段边界与 stageOf() 完全一致：0–97 / 98–195 / 196 天起 */
+var SR_STAGES = [
+  { name: '孕早期', from: 0,   to: 97,   weeks: '0 – 13 周+6' },
+  { name: '孕中期', from: 98,  to: 195,  weeks: '14 – 27 周+6' },
+  { name: '孕晚期', from: 196, to: null, weeks: '28 周起' }
+];
+
+/**
+ * 取日期落在 [from, to] 内的记录（to 为空表示不设上限）。
+ * @param {Array} list 带 date 字段的记录
+ * @param {string} from 起始日期（含）
+ * @param {string|null} to 结束日期（含），null 表示到今天为止
+ * @returns {Array} 过滤后的新数组
+ */
+function srInRange(list, from, to){
+  return (list || []).filter(function(x){
+    if(!x || !x.date) return false;
+    if(x.date < from) return false;
+    if(to && x.date > to) return false;
+    return true;
+  });
+}
+
+/**
+ * 聚合孕期阶段回顾所需数据：总览 + 三段各自的五行统计。
+ * 没有末次月经时无法划分阶段，返回 null。
+ * @returns {Object|null} { name, today, gest, edd, span, overview, stages[], records }
+ */
+function buildStageReviewModel(){
+  var today = todayStr();
+  var g = gestAge(today);
+  if(!g) return null;
+  var lmpN = d2n(state.profile.lmp);
+  if(isNaN(lmpN)) return null;
+
+  var labs = state.labs || [];
+  var weights = state.weights || [];
+  var exams = state.exams || [];
+  var feels = feelingRecords();
+  var supDays = (state.supplements && state.supplements.days) || {};
+
+  /* 记录跨度：所有记录里最早的一天 */
+  var earliest = '';
+  function touch(d){
+    if(d && (!earliest || d < earliest)) earliest = d;
+  }
+  labs.forEach(function(x){ touch(x.date); });
+  weights.forEach(function(x){ touch(x.date); });
+  exams.forEach(function(x){ touch(x.date); });
+  feels.forEach(function(x){ touch(x.date); });
+  Object.keys(supDays).forEach(function(d){
+    if(supDays[d] && supDays[d].length) touch(d);
+  });
+
+  var supTotal = Object.keys(supDays).filter(function(d){
+    return supDays[d] && supDays[d].length;
+  }).length;
+
+  var stages = SR_STAGES.map(function(st){
+    var fromD = n2d(lmpN + st.from * DAY);
+    var toD   = st.to === null ? null : n2d(lmpN + st.to * DAY);
+    /* 已结束的段截到段末，进行中与未开始的段截到今天 */
+    var limit = (toD && toD < today) ? toD : today;
+    var status = g.days < st.from ? '未开始'
+               : (st.to !== null && g.days > st.to) ? '已结束'
+               : '进行中';
+
+    var eIn = srInRange(exams, fromD, limit);
+    var wIn = srInRange(weights, fromD, limit).sort(function(a, b){
+      return String(a.date).localeCompare(String(b.date));
+    });
+    var lIn = srInRange(labs, fromD, limit);
+    var fIn = srInRange(feels, fromD, limit);
+    var sN = 0;
+    Object.keys(supDays).forEach(function(d){
+      if(d >= fromD && d <= limit && supDays[d] && supDays[d].length) sN++;
+    });
+
+    /* 补剂分母：这一段已经过的天数（未开始为 0） */
+    var elapsed = 0;
+    if(g.days >= st.from){
+      elapsed = (st.to === null ? g.days : Math.min(g.days, st.to)) - st.from + 1;
+      if(elapsed < 0) elapsed = 0;
+    }
+
+    var rows = [];
+
+    /* 产检：次数 + 类型（最多 3 个） */
+    var exV = eIn.length + ' 次';
+    if(eIn.length){
+      var seen = [];
+      eIn.forEach(function(e){
+        var n = typeLabel(e.type);
+        if(seen.indexOf(n) < 0) seen.push(n);
+      });
+      exV += ' · ' + seen.slice(0, 3).join(' / ') + (seen.length > 3 ? ' 等' : '');
+    }
+    rows.push({ k: '产检', v: exV });
+
+    /* 体重：段内首末值 */
+    var wtV = '—';
+    if(wIn.length === 1){
+      wtV = num(wIn[0].kg).toFixed(1) + ' kg（1 次）';
+    }else if(wIn.length > 1){
+      var wA = num(wIn[0].kg), wB = num(wIn[wIn.length - 1].kg), dv = wB - wA;
+      wtV = wA.toFixed(1) + ' → ' + wB.toFixed(1) + ' kg（' + (dv >= 0 ? '+' : '') + dv.toFixed(1) + '）';
+    }
+    rows.push({ k: '体重', v: wtV });
+
+    /* 血值：条数 + 末次数值 */
+    var lbV = '—';
+    if(lIn.length){
+      var last = lIn.slice().sort(function(a, b){
+        return String(b.date).localeCompare(String(a.date));
+      })[0];
+      lbV = lIn.length + ' 条';
+      var units = [];
+      if(num(last.hcg))  units.push('HCG ' + fmtNum(num(last.hcg)));
+      if(num(last.prog)) units.push('孕酮 ' + num(last.prog));
+      if(units.length) lbV += ' · 末次 ' + units.join(' / ');
+    }
+    rows.push({ k: '血值', v: lbV });
+
+    /* 感受：记录天数 + 五项均值（只统计打了分的项） */
+    var flV = '—';
+    if(fIn.length){
+      var sum = {}, cnt = {};
+      fIn.forEach(function(rec){
+        var p = feelingPayload(rec);
+        FEEL_FIELDS.forEach(function(f){
+          var v = p[f.k];
+          if(v > 0){ sum[f.k] = (sum[f.k] || 0) + v; cnt[f.k] = (cnt[f.k] || 0) + 1; }
+        });
+      });
+      flV = fIn.length + ' 天 · 均值 ' + FEEL_FIELDS.map(function(f){
+        return cnt[f.k] ? (sum[f.k] / cnt[f.k]).toFixed(1) : '—';
+      }).join(' / ');
+    }
+    rows.push({ k: '感受', v: flV });
+
+    /* 补剂：段内打卡天数 / 已经过的天数 */
+    rows.push({ k: '补剂', v: elapsed ? (sN + ' / ' + elapsed + ' 天') : '—' });
+
+    return {
+      name: st.name,
+      weeks: st.weeks,
+      from: fromD,
+      to: toD,
+      status: status,
+      rows: rows,
+      empty: !(eIn.length || wIn.length || lIn.length || fIn.length || sN)
+    };
+  });
+
+  /* 总览：体重整体首末值 */
+  var allW = weights.slice().sort(function(a, b){
+    return String(a.date).localeCompare(String(b.date));
+  });
+  var weight = allW.length
+    ? { first: num(allW[0].kg), last: num(allW[allW.length - 1].kg), n: allW.length }
+    : null;
+
+  var records = labs.length + weights.length + exams.length + feels.length + supTotal;
+
+  var d = {
+    name: (state.profile.name || '').trim(),
+    today: today,
+    gest: g,
+    edd: getEdd(),
+    span: earliest ? { from: earliest, days: Math.round((d2n(today) - d2n(earliest)) / DAY) + 1 } : null,
+    overview: {
+      exams: exams.length,
+      labs: labs.length,
+      feels: feels.length,
+      sup: supTotal,
+      weight: weight
+    },
+    stages: stages,
+    records: records
+  };
+  srFitHeight(d);
+  return d;
+}
+
+/** 单段卡片高度：段头 66 + 行数 × 行高 + 底部留白 14 */
+function srStageH(s){
+  return 66 + (s.empty ? 1 : s.rows.length) * SR_ROW + 14;
+}
+
+/**
+ * 量算整张图的逻辑高度（与绘制层共用同一套常量，不做两遍绘制）。
+ * @param {Object} d 模型
+ * @returns {number} 逻辑像素高度
+ */
+function srMeasure(d){
+  var h = 44;
+  h += 48 + 30;                                 /* 页头 */
+  h += 40 + 8 + 18 + 22;                        /* 主标题 + 副标 */
+  h += 1 + 28;                                  /* 分隔线 */
+  h += 176 + 28;                                /* 总览卡 */
+  d.stages.forEach(function(s){ h += srStageH(s) + 14; });
+  h += 20;                                      /* 五项均值口径说明 */
+  h += 24;                                      /* 说明到页脚 */
+  h += 1 + 18 + 36 + 26 + 14;                   /* 页脚 */
+  h += 44;                                      /* 卡片下内边距 */
+  return Math.round(h + 64);                    /* 上下各 32 的外边距 */
+}
+
+/**
+ * 逻辑高上限保护：超 6000 px 时从最早的阶段开始砍统计行（每段至少留 2 行）。
+ * 目的只是不让过大画布把 toDataURL 拖死。
+ * @param {Object} d 模型（就地修改）
+ * @returns {void}
+ */
+function srFitHeight(d){
+  var guard = 0;
+  while(srMeasure(d) > SR_MAX_H && guard++ < 40){
+    var cut = false;
+    for(var i = 0; i < d.stages.length; i++){
+      if(d.stages[i].rows.length > 2){ d.stages[i].rows.pop(); cut = true; break; }
+    }
+    if(!cut) break;
+  }
+}
+
+/**
+ * 绘制阶段回顾长图。
+ * @param {Object} d 模型
+ * @param {number} [scale=3] 导出倍率
+ * @returns {HTMLCanvasElement} 已画好的画布
+ */
+function srDraw(d, scale){
+  var S = scale || 3;
+  var H = srMeasure(d);
+  var cv = document.createElement('canvas');
+  cv.width = Math.round(SR_W * S);
+  cv.height = Math.round(H * S);
+  cv.style.width = SR_W + 'px';
+  cv.style.height = H + 'px';
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(S, 0, 0, S, 0, 0);
+
+  /* ---------- 背景与白色内卡 ---------- */
+  var bg = ctx.createLinearGradient(0, 0, SR_W, H);
+  bg.addColorStop(0, '#ffdfe7');
+  bg.addColorStop(0.45, '#fff3e9');
+  bg.addColorStop(1, '#e9f6f0');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, SR_W, H);
+
+  ctx.fillStyle = 'rgba(255,255,255,.34)';
+  ctx.beginPath(); ctx.arc(700, 40, 190, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.26)';
+  ctx.beginPath(); ctx.arc(20, H - 60, 200, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = 'rgba(255,255,255,.86)';
+  roundRect(ctx, SR_CARD_X, 32, SR_CARD_W, H - 64, 36);
+  ctx.fill();
+
+  var y = 32 + 44;
+
+  /* ---------- 1. 页头 ---------- */
+  var lg = ctx.createLinearGradient(SR_X0, y, SR_X0 + 48, y + 48);
+  lg.addColorStop(0, '#f3a0b1');
+  lg.addColorStop(1, '#e8899b');
+  ctx.fillStyle = lg;
+  roundRect(ctx, SR_X0, y, 48, 48, 14);
+  ctx.fill();
+  esText(ctx, '孕', SR_X0 + 24, y + 25, '700 23px ' + PO_FONT, '#fff', 'center', 'middle');
+
+  esText(ctx, '好孕日记', SR_X0 + 62, y + 18, '600 20px ' + PO_FONT, PO_INK);
+  esText(ctx, 'HAOYUN  JOURNAL', SR_X0 + 63, y + 38, '500 11px ' + PO_FONT, PO_FAINT);
+  esText(ctx, '生成于 ' + d.today, SR_X1, y + 18, '500 12.5px ' + PO_FONT, PO_SOFT, 'right');
+  y += 48 + 30;
+
+  /* ---------- 2. 主标题 ---------- */
+  esText(ctx, '孕期回顾', SR_X0, y + 32, '700 38px ' + PO_FONT, PO_INK);
+  if(d.name) esText(ctx, d.name, SR_X1, y + 30, '500 15px ' + PO_FONT, PO_SOFT, 'right');
+  y += 40 + 8;
+  esText(ctx, '孕早期 / 孕中期 / 孕晚期 · 每段只汇总你自己的记录',
+         SR_X0, y + 14, '500 13px ' + PO_FONT, PO_MUTED);
+  y += 18 + 22;
+  ctx.strokeStyle = PO_HAIR; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(SR_X0, y); ctx.lineTo(SR_X1, y); ctx.stroke();
+  y += 1 + 28;
+
+  /* ---------- 3. 总览卡 ---------- */
+  var ovH = 176;
+  var og = ctx.createLinearGradient(SR_X0, y, SR_X1, y + ovH);
+  og.addColorStop(0, 'rgba(255,255,255,.92)');
+  og.addColorStop(1, 'rgba(255,255,255,.62)');
+  ctx.fillStyle = og;
+  roundRect(ctx, SR_X0, y, SR_X1 - SR_X0, ovH, 24);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(232,137,155,.20)'; ctx.lineWidth = 1;
+  roundRect(ctx, SR_X0 + .5, y + .5, SR_X1 - SR_X0 - 1, ovH - 1, 24);
+  ctx.stroke();
+
+  esText(ctx, '当前孕周', SR_X0 + 28, y + 28, '500 11.5px ' + PO_FONT, PO_FAINT);
+  esText(ctx, '孕 ' + d.gest.w + ' 周 +' + d.gest.d + ' 天', SR_X0 + 28, y + 66,
+         '700 30px ' + PO_FONT, PO_INK);
+  esText(ctx, d.edd ? ('预产期 ' + d.edd) : '预产期未设置', SR_X1 - 28, y + 34,
+         '500 12px ' + PO_FONT, PO_MUTED, 'right');
+  esText(ctx, d.span
+           ? ('记录跨度 ' + d.span.from + ' → 今天 · 共 ' + d.span.days + ' 天')
+           : '还没有任何记录',
+         SR_X1 - 28, y + 56, '500 11px ' + PO_FONT, PO_FAINT, 'right');
+
+  ctx.strokeStyle = PO_HAIR; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(SR_X0 + 24, y + 96); ctx.lineTo(SR_X1 - 24, y + 96); ctx.stroke();
+
+  var gainTxt = '—';
+  if(d.overview.weight && d.overview.weight.n > 1){
+    var gv = d.overview.weight.last - d.overview.weight.first;
+    gainTxt = (gv >= 0 ? '+' : '') + gv.toFixed(1) + ' kg';
+  }
+  var stats = [
+    { k: '产检', v: d.overview.exams + ' 次' },
+    { k: '体重', v: gainTxt },
+    { k: '血值', v: d.overview.labs + ' 条' },
+    { k: '感受', v: d.overview.feels + ' 天' },
+    { k: '补剂', v: d.overview.sup + ' 天' }
+  ];
+  var sw = (SR_X1 - SR_X0 - 56) / stats.length;
+  stats.forEach(function(s, i){
+    var sx = SR_X0 + 28 + i * sw;
+    esText(ctx, s.k, sx, y + 126, '500 10.5px ' + PO_FONT, PO_FAINT);
+    esText(ctx, s.v, sx, y + 152, '600 16px ' + PO_FONT, PO_INK);
+  });
+  y += ovH + 28;
+
+  /* ---------- 4. 三段统计卡 ---------- */
+  d.stages.forEach(function(s){
+    var hh = srStageH(s);
+    ctx.fillStyle = 'rgba(255,255,255,.72)';
+    roundRect(ctx, SR_X0, y, SR_X1 - SR_X0, hh, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(62,50,58,.06)'; ctx.lineWidth = 1;
+    roundRect(ctx, SR_X0 + .5, y + .5, SR_X1 - SR_X0 - 1, hh - 1, 20);
+    ctx.stroke();
+
+    /* 段头：阶段名 + 状态胶囊 */
+    esText(ctx, s.name, SR_X0 + 20, y + 30, '600 16px ' + PO_FONT, PO_INK);
+
+    ctx.font = '600 10.5px ' + PO_FONT;
+    var pillW = ctx.measureText(s.status).width + 22;
+    var pillFg = s.status === '进行中' ? PO_DEEP : s.status === '已结束' ? PO_GOOD : PO_FAINT;
+    var pillBg = s.status === '进行中' ? 'rgba(232,137,155,.15)'
+               : s.status === '已结束' ? 'rgba(63,127,87,.12)' : 'rgba(62,50,58,.07)';
+    ctx.fillStyle = pillBg;
+    roundRect(ctx, SR_X1 - 20 - pillW, y + 15, pillW, 22, 11);
+    ctx.fill();
+    esText(ctx, s.status, SR_X1 - 20 - pillW / 2, y + 26, '600 10.5px ' + PO_FONT,
+           pillFg, 'center', 'middle');
+
+    /* 日期区间 + 孕周区间 */
+    var range = s.to ? (s.from + ' – ' + s.to) : (s.from + ' 起');
+    esText(ctx, s.weeks + ' · ' + range, SR_X0 + 20, y + 52,
+           '500 11px ' + PO_FONT, PO_FAINT);
+
+    if(s.empty){
+      esText(ctx, '这一阶段还没有记录', SR_X0 + 20, y + 66 + SR_ROW / 2 + 4,
+             '500 12px ' + PO_FONT, PO_SOFT);
+    }else{
+      s.rows.forEach(function(r, i){
+        var ry = y + 66 + i * SR_ROW + SR_ROW / 2 + 4;
+        esText(ctx, r.k, SR_X0 + 20, ry, '500 11px ' + PO_FONT, PO_FAINT);
+        esText(ctx, poClip(ctx, r.v, SR_X1 - (SR_X0 + 62) - 20, '500 12.5px ' + PO_FONT),
+               SR_X0 + 62, ry, '500 12.5px ' + PO_FONT, PO_INK);
+        if(i < s.rows.length - 1){
+          ctx.strokeStyle = 'rgba(62,50,58,.05)'; ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(SR_X0 + 62, y + 66 + (i + 1) * SR_ROW);
+          ctx.lineTo(SR_X1 - 20, y + 66 + (i + 1) * SR_ROW);
+          ctx.stroke();
+        }
+      });
+    }
+    y += hh + 14;
+  });
+
+  /* ---------- 5. 口径说明 + 页脚 ---------- */
+  esText(ctx, '感受为五项 1–5 分均值，顺序：恶心 / 呕吐 / 水肿 / 睡眠 / 情绪；补剂为打卡天数 / 已经过天数。',
+         SR_X0, y + 14, '500 10.5px ' + PO_FONT, PO_FAINT);
+  y += 20 + 24;
+
+  ctx.strokeStyle = PO_HAIR; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(SR_X0, y); ctx.lineTo(SR_X1, y); ctx.stroke();
+  y += 1 + 18;
+
+  esText(ctx, '本回顾由「好孕日记」根据你填写的数据生成，只呈现记录与事实，不构成医学判断。',
+         SR_X0, y + 12, '500 10.5px ' + PO_FONT, PO_FAINT);
+  esText(ctx, '记录不代表检查结果正常或异常，检查结果的解读与后续处置请以产检医生意见为准。',
+         SR_X0, y + 30, '500 10.5px ' + PO_FONT, PO_FAINT);
+  y += 36 + 24;
+  esText(ctx, '好孕日记 · 陪伴每一周', (SR_X0 + SR_X1) / 2, y + 10,
+         '500 11px ' + PO_FONT, '#c0aeb4', 'center');
+
+  return cv;
+}
+
+/**
+ * 打开孕期阶段回顾：聚合 → ×3 出图 → 弹层预览。
+ * 没有末次月经无法划分阶段；一条记录都没有时也不出图。
+ * @returns {void}
+ */
+function openStageReview(){
+  var d = buildStageReviewModel();
+  if(!d){ toast('先在档案里填写末次月经'); return; }
+  if(!d.records){ toast('先记录一些再生成'); return; }
+
+  var cv = null, url = '';
+  try{
+    cv = srDraw(d, 3);
+    url = cv.toDataURL('image/png');
+  }catch(e){
+    cv = null;
+  }
+  if(!cv || url.length * 0.75 > 4 * 1024 * 1024){
+    try{
+      cv = srDraw(d, 2);
+      url = cv.toDataURL('image/png');
+    }catch(e2){
+      toast('图片生成失败');
+      return;
+    }
+  }
+  stageReviewData = url;
+
+  openSheet('孕期回顾',
+    '<div class="es-preview"><img src="' + url + '" alt="孕期回顾"></div>'
+    + '<p class="hint" style="text-align:center">' + cv.width + ' × ' + cv.height
+    + ' px 高清长图 · 孕早 / 中 / 晚三段汇总</p>',
+    '<div style="display:flex;gap:10px">'
+    + '<button class="btn btn-ghost" style="flex:1" data-act="close-sheet">取消</button>'
+    + '<button class="btn btn-primary" style="flex:1" data-act="stage-review-save">保存图片</button>'
+    + '</div>');
 }
 /* ==================================================================
    7. 折线图（Canvas 手绘，双 Y 轴）
@@ -7136,6 +7968,26 @@ var ACTS = {
     var fname = '产检小结-' + todayStr() + '.png';
     closeSheet();
     setTimeout(function(){ saveImage(fname, examSummaryData); }, 160);
+  },
+
+  /* ---- 孕期输出：入院待产一页纸 / 阶段回顾长图 ---- */
+  'birth-sheet-open': function(){
+    openBirthSheet();
+  },
+  'birth-sheet-save': function(){
+    if(!birthSheetData){ toast('一页纸还没生成'); return; }
+    var fname = '入院待产一页纸-' + todayStr() + '.png';
+    closeSheet();
+    setTimeout(function(){ saveImage(fname, birthSheetData); }, 160);
+  },
+  'stage-review-open': function(){
+    openStageReview();
+  },
+  'stage-review-save': function(){
+    if(!stageReviewData){ toast('回顾还没生成'); return; }
+    var fname = '孕期回顾-' + todayStr() + '.png';
+    closeSheet();
+    setTimeout(function(){ saveImage(fname, stageReviewData); }, 160);
   },
 
   /* ---- 通用弹层 ---- */
