@@ -1019,6 +1019,25 @@ function normalizeSupplements(raw){
 }
 
 /**
+ * 产检「下次复查」归一化。
+ * 结构：{ 产检记录 id: { date, note } }，单独一张映射表存，不动 exams 表结构。
+ * 日期不是 YYYY-MM-DD 的脏数据直接丢弃，避免污染首页待办。
+ *
+ * @param {Object|null} raw 来自数据库或备份的原始对象
+ * @returns {Object} 可直接使用的复查映射
+ */
+function normalizeFollowUps(raw){
+  var out = {};
+  if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(id){
+    var f = raw[id];
+    if(!f || !/^\d{4}-\d{2}-\d{2}$/.test(String(f.date || ''))) return;
+    out[id] = { date: String(f.date), note: f.note ? String(f.note) : '' };
+  });
+  return out;
+}
+
+/**
  * 医院信息卡归一化：固定六个文本字段，缺失一律补空串。
  * @param {Object|null} raw 原始对象
  * @returns {Object} 形如 {hospital, doctor, dept, phone, parking, note}
@@ -1138,6 +1157,8 @@ function loadState(){
     supplements: normalizeSupplements(null),
     hospitalCard: normalizeHospitalCard(null),
     deliveryBag: normalizeDeliveryBag(null),
+    /* 产检「下次复查」：按产检 id 存的独立映射，不占 exams 表字段 */
+    followUps: {},
     /* 备份新鲜度：只记最后一次导出的时间戳，用于设置页提醒 */
     backupMeta: { lastExportAt: 0 },
     logs: []
@@ -1173,6 +1194,8 @@ function loadState(){
         base.supplements  = normalizeSupplements(s.supplements);
         base.hospitalCard = normalizeHospitalCard(s.hospitalCard);
         base.deliveryBag  = normalizeDeliveryBag(s.deliveryBag);
+        /* 兼容 v1.7.2 及更早没有「下次复查」的版本 */
+        base.followUps    = normalizeFollowUps(s.followUps);
         base.backupMeta   = { lastExportAt: (s.backupMeta && +s.backupMeta.lastExportAt) || 0 };
         /* 兼容早期没有高频流水的版本 */
         base.logs = Array.isArray(s.logs) ? s.logs : [];
@@ -1626,6 +1649,131 @@ function typeWeeks(key){
 }
 
 /* ==================================================================
+   4.1 关键指标跨次趋势（只聚合产检记录里的同名指标项）
+   ================================================================== */
+/* 默认三项：产检里反复出现、通用参考区间稳定，能看出跨次变化。
+   keys 与参考区间表同一套宽松匹配（去空格、转小写、允许前缀）。 */
+var KEY_METRICS = [
+  { k:'hb',  name:'血红蛋白', keys:['血红蛋白', 'hb', 'hgb'] },
+  { k:'tsh', name:'TSH',      keys:['tsh', '促甲状腺素'] },
+  { k:'glu', name:'空腹血糖', keys:['空腹血糖', '空腹葡萄糖'] }
+];
+
+/** 按 key 取关键指标定义；未知 key 回退第一项 */
+function keyMetricOf(k){
+  for(var i = 0; i < KEY_METRICS.length; i++){
+    if(KEY_METRICS[i].k === k) return KEY_METRICS[i];
+  }
+  return KEY_METRICS[0];
+}
+
+/**
+ * 指标项名称是否属于某个关键指标。
+ * @param {Object} m KEY_METRICS 中的一项
+ * @param {string} name 用户填写的指标名
+ * @returns {boolean} 命中返回 true
+ */
+function metricMatches(m, name){
+  var key = refKeyOf(name);
+  if(!key) return false;
+  for(var i = 0; i < m.keys.length; i++){
+    var k = refKeyOf(m.keys[i]);
+    if(key === k || key.indexOf(k) === 0) return true;
+  }
+  return false;
+}
+
+/**
+ * 聚合某一关键指标的历次值。
+ * 同一天录了多次只保留最后创建的那条，避免同一份报告录两遍画出重叠点；
+ * 非数值（如「阴性」「<0.5」以外的文字）直接跳过，不猜。
+ *
+ * @param {Object} m KEY_METRICS 中的一项
+ * @returns {Array} 按日期正序 [{date, v, unit, examId, created}]
+ */
+function keyMetricPoints(m){
+  var byDate = {};
+  state.exams.forEach(function(e){
+    var created = e.created || 0;
+    (e.items || []).forEach(function(it){
+      if(!it || !it.v) return;
+      if(!metricMatches(m, it.n)) return;
+      var v = parseFloat(String(it.v).replace(/[<>≤≥]/g, ''));
+      if(isNaN(v)) return;
+      var prev = byDate[e.date];
+      if(prev && prev.created > created) return;
+      byDate[e.date] = { date: e.date, v: v, unit: it.u || '', examId: e.id, created: created };
+    });
+  });
+  var out = [];
+  Object.keys(byDate).forEach(function(d){ out.push(byDate[d]); });
+  out.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+  return out;
+}
+
+/* ==================================================================
+   4.2 产检「下次复查」
+   ================================================================== */
+/**
+ * 取某条产检填写的下次复查。
+ * @param {string} examId 产检记录 id
+ * @returns {null|Object} {date, note}；没填返回 null
+ */
+function followUpOf(examId){
+  var f = (state.followUps || {})[examId];
+  return (f && f.date) ? f : null;
+}
+
+/**
+ * 写入或清除某条产检的下次复查。
+ * @param {string} examId 产检记录 id
+ * @param {Object|null} fu {date, note}；无日期视为清除
+ * @returns {void}
+ */
+function setFollowUp(examId, fu){
+  if(!examId) return;
+  if(!state.followUps) state.followUps = {};
+  if(!fu || !fu.date){ delete state.followUps[examId]; return; }
+  state.followUps[examId] = { date: fu.date, note: fu.note || '' };
+}
+
+/**
+ * 复查是否已完成：之后又记了一条日期不早于复查日的产检，即视为已去过。
+ * @param {string} examId 原产检记录 id
+ * @param {string} date 复查日期
+ * @returns {boolean} 已完成返回 true
+ */
+function followUpDone(examId, date){
+  if(!date) return false;
+  var t = d2n(date);
+  if(isNaN(t)) return false;
+  for(var i = 0; i < state.exams.length; i++){
+    var e = state.exams[i];
+    if(e.id === examId) continue;
+    if(d2n(e.date) >= t) return true;
+  }
+  return false;
+}
+
+/**
+ * 未完成的复查待办，按复查日期正序。
+ * @returns {Array} [{examId, type, date, note, days, overdue}]
+ */
+function pendingFollowUps(){
+  var today = d2n(todayStr());
+  var out = [];
+  state.exams.forEach(function(e){
+    var fu = followUpOf(e.id);
+    if(!fu) return;
+    if(followUpDone(e.id, fu.date)) return;
+    var days = Math.round((d2n(fu.date) - today) / DAY);
+    out.push({ examId: e.id, type: e.type, date: fu.date, note: fu.note || '', days: days, overdue: days < 0 });
+  });
+  out.sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); });
+  return out;
+}
+
+/* ==================================================================
    5. 视图渲染
    ================================================================== */
 var currentTab = 'home';
@@ -1707,6 +1855,7 @@ function render(){
       if(metricPane === 'weight') drawWeightChart();
       else if(metricPane === 'lab') drawLabChart();
       else if(metricPane === 'feeling') drawFeelTrend();
+      else if(metricPane === 'key') drawKeyChart();
     });
   }
 }
@@ -1887,6 +2036,30 @@ function viewHome(){
          +    '</div>'
          +    '<div class="item-ops"><button class="icon-btn" data-act="add-exam-type" data-type="' + next.key + '" title="记录这项">＋</button></div>'
          +  '</div></div>';
+  }
+
+  /* --- 下次复查：只显示最近一条未完成的，纯备忘不推送 --- */
+  var fus = pendingFollowUps();
+  if(fus.length){
+    var fu = fus[0];
+    var fuTxt = fu.overdue ? ('已过期 ' + (-fu.days) + ' 天')
+              : fu.days === 0 ? '就是今天'
+              : ('还有 ' + fu.days + ' 天');
+    html += '<div class="sec-title"><h3>下次复查</h3>'
+         +  '<button class="link" data-act="tab" data-tab="exams">产检记录 ›</button></div>'
+         +  '<div class="card" data-act="view-exam" data-id="' + esc(fu.examId) + '" style="cursor:pointer">'
+         +    '<div class="item">'
+         +      '<span class="dot ' + (fu.overdue ? 'amber' : 'gray') + '"></span>'
+         +      '<div class="item-main">'
+         +        '<div class="item-title"><b>' + fmtCN(fu.date) + '</b>'
+         +          '<span class="badge ' + (fu.overdue ? 'warn' : 'now') + '">' + fuTxt + '</span></div>'
+         +        '<div class="item-sub">' + esc(typeLabel(fu.type)) + ' 之后复查'
+         +          (fu.note ? ' · ' + esc(fu.note) : '')
+         +          (fus.length > 1 ? ' · 另有 ' + (fus.length - 1) + ' 条' : '') + '</div>'
+         +      '</div>'
+         +      '<div class="item-ops"><span style="font-size:12px;color:var(--ink3)">详情 ›</span></div>'
+         +    '</div>'
+         +  '</div>';
   }
 
   /* --- 最近记录 --- */
@@ -2398,16 +2571,90 @@ function viewLabPane(){
   return html;
 }
 
-/* ---------------- 指标页（血值 / 体重 分段切换） ---------------- */
+/* ---------------- 指标页（血值 / 体重 / 感受 / 关键指标 分段切换） ---------------- */
+var keyMetricK = 'hb';   // 关键指标趋势当前选中的指标（KEY_METRICS 的 k）
+
+/* ---------------- 关键指标跨次趋势 ---------------- */
+function viewKeyPane(){
+  var m = keyMetricOf(keyMetricK);
+  var pts = keyMetricPoints(m);
+  var ref = refRangeOf(m.name);
+  var html = '';
+
+  html += '<div class="sec-title"><h3>关键指标</h3>'
+       +  '<span style="font-size:12px;color:var(--ink3)">取自产检记录</span></div>';
+
+  /* 指标切换：每项后面跟已记录的次数，没记录也能一眼看到是 0 */
+  html += '<div class="tl-filter">';
+  KEY_METRICS.forEach(function(k){
+    html += '<button class="tl-chip' + (k.k === m.k ? ' on' : '') + '"'
+         +   ' data-act="key-metric" data-v="' + k.k + '">' + esc(k.name)
+         +   '<i>' + keyMetricPoints(k).length + '</i></button>';
+  });
+  html += '</div>';
+
+  if(!pts.length){
+    html += emptyCard({
+      title: '该指标还没有记录',
+      desc: '在产检记录里填了「' + m.name + '」后，这里会画出跨次的走势',
+      action: { label: '新增产检记录', act: 'add-exam' }
+    });
+    return html;
+  }
+
+  /* 趋势图 */
+  html += '<div class="card chart-card">'
+       +   '<div class="chart-head">'
+       +     '<div class="chart-legend">'
+       +       '<span class="lg"><i style="background:#6b73c9"></i>' + esc(m.name) + '</span>'
+       +       '<span class="lg"><i style="background:#9ecdb8"></i>参考区间</span>'
+       +     '</div>'
+       +     '<span style="font-size:11.5px;color:var(--ink3)">' + pts.length + ' 次'
+       +       (ref && ref.unit ? ' · ' + esc(ref.unit) : '') + '</span>'
+       +   '</div>'
+       +   '<div class="chart-box" id="kChartBox"><canvas id="keyChart"></canvas></div>'
+       + '</div>';
+
+  html += '<p class="placeholder-note">'
+       + (ref ? '参考区间 ' + esc(refRangeText(ref)) + '，为通用值，不同实验室、不同孕周会有差异。'
+              : '该指标暂无内置参考区间。')
+       + '这里只把你自己记录的数值和区间画在一起，不作判断，请以报告单与医生意见为准。</p>';
+
+  /* 全部记录（倒序，最近的在上面） */
+  html += '<div class="sec-title"><h3>全部记录</h3>'
+       +  '<span style="font-size:12px;color:var(--ink3)">' + pts.length + ' 次</span></div>'
+       +  '<div class="card">';
+
+  pts.slice().reverse().forEach(function(p){
+    var r = refCheck(m.name, String(p.v));
+    html += '<div class="lab-row">'
+         +    '<div class="lab-date"><b>' + fmtShort(p.date) + '</b>'
+         +      '<small>' + fmtWeekShort(gestAge(p.date)) + '</small></div>'
+         +    '<div class="lab-vals">'
+         +      '<div><span>实测值</span><b' + (r && r.out ? ' class="ref-out"' : '') + '>'
+         +        (Math.round(p.v * 100) / 100) + (p.unit ? '<i>' + esc(p.unit) + '</i>' : '') + '</b></div>'
+         +      (ref ? '<div><span>参考区间</span><b style="font-size:13px;font-weight:500">'
+         +        esc(refRangeText(ref)) + '</b></div>' : '')
+         +    '</div>'
+         +  '</div>';
+  });
+
+  html += '</div>';
+  return html;
+}
+
+/* ---------------- 指标页分段切换 ---------------- */
 function viewMetrics(){
   var html = '<div class="seg-tabs">'
-    + '<button data-act="pane" data-pane="lab" class="' + (metricPane === 'lab' ? 'active' : '') + '">HCG / 孕酮</button>'
-    + '<button data-act="pane" data-pane="weight" class="' + (metricPane === 'weight' ? 'active' : '') + '">体重变化</button>'
-    + '<button data-act="pane" data-pane="feeling" class="' + (metricPane === 'feeling' ? 'active' : '') + '">身体感受</button>'
+    + '<button data-act="pane" data-pane="lab" class="' + (metricPane === 'lab' ? 'active' : '') + '">血值</button>'
+    + '<button data-act="pane" data-pane="weight" class="' + (metricPane === 'weight' ? 'active' : '') + '">体重</button>'
+    + '<button data-act="pane" data-pane="feeling" class="' + (metricPane === 'feeling' ? 'active' : '') + '">感受</button>'
+    + '<button data-act="pane" data-pane="key" class="' + (metricPane === 'key' ? 'active' : '') + '">关键指标</button>'
     + '</div>';
 
   if(metricPane === 'weight') return html + viewWeightPane();
   if(metricPane === 'feeling') return html + viewFeelingPane();
+  if(metricPane === 'key') return html + viewKeyPane();
   return html + viewLabPane();
 }
 
@@ -2617,6 +2864,20 @@ function viewExams(){
                +  '</div>';
         }
       }
+      /* 下次复查：已复查 / 已过期 / 待复查 只标状态，不催不推 */
+      var fu = followUpOf(e.id);
+      if(fu){
+        var fuDone = followUpDone(e.id, fu.date);
+        var fuLate = Math.round((d2n(fu.date) - d2n(todayStr())) / DAY);
+        html += '<div style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12.5px;color:var(--ink2)">'
+             +   '<span class="badge ' + (fuDone ? 'ok' : fuLate < 0 ? 'warn' : 'now') + '">'
+             +     (fuDone ? '已复查' : fuLate < 0 ? '已过期' : '待复查') + '</span>'
+             +   '<span>下次复查 ' + fmtCN(fu.date)
+             +     (!fuDone && fuLate < 0 ? '（已过 ' + (-fuLate) + ' 天）' : '')
+             +     (fu.note ? ' · ' + esc(fu.note) : '') + '</span>'
+             + '</div>';
+      }
+
       if(e.note){
         html += '<div class="item-note">' + esc(e.note) + '</div>';
       }
@@ -3504,8 +3765,8 @@ function esMeasure(d){
   h += 48 + 32;                                       /* 品牌行 */
   h += 40 + 8 + 18 + 22;                              /* 主标题 + 副标 */
   h += 1 + 30;                                        /* 分隔线 */
-  h += 196 + 32;                                      /* 孕周概览卡 */
-  h += 16 + 14 + 104 + 32;                            /* 体重概况 */
+  h += (d.gest ? 196 : 96) + 32;                       /* 孕周概览卡（未设置末次月经时用紧凑卡） */
+  if(d.weight) h += 16 + 14 + 104 + 32;               /* 体重概况：无记录时整块不画 */
   h += 16 + 14 + d.exams.length * ES_ROW_EXAM + 32;   /* 产检台账 */
   if(d.examsHidden) h += 28;                          /* 「另有 N 次未展示」 */
   if(d.labs.length){
@@ -3630,8 +3891,8 @@ function esDraw(d, scale){
   ctx.beginPath(); ctx.moveTo(ES_X0, y); ctx.lineTo(ES_X1, y); ctx.stroke();
   y += 1 + 30;
 
-  /* ---------- 3. 孕周概览卡 ---------- */
-  var cardH = 196;
+  /* ---------- 3. 孕周概览卡（未设置末次月经时用紧凑卡，不撑大空白） ---------- */
+  var cardH = d.gest ? 196 : 96;
   var cg = ctx.createLinearGradient(ES_X0, y, ES_X1, y + cardH);
   cg.addColorStop(0, 'rgba(255,255,255,.92)');
   cg.addColorStop(1, 'rgba(255,255,255,.62)');
@@ -3642,19 +3903,19 @@ function esDraw(d, scale){
   roundRect(ctx, ES_X0 + .5, y + .5, ES_X1 - ES_X0 - 1, cardH - 1, 24);
   ctx.stroke();
 
-  esText(ctx, '孕周', ES_X0 + 28, y + 34, '500 12px ' + ES_FONT, ES_FAINT);
-
-  /* 阶段胶囊（右上） */
-  if(d.stage){
-    ctx.font = '600 12.5px ' + ES_FONT;
-    var stW = ctx.measureText(d.stage).width;
-    ctx.fillStyle = 'rgba(232,137,155,.16)';
-    roundRect(ctx, ES_X1 - 28 - stW - 28, y + 20, stW + 28, 28, 14);
-    ctx.fill();
-    esText(ctx, d.stage, ES_X1 - 28 - (stW + 28) / 2, y + 34, '600 12.5px ' + ES_FONT, '#b3607a', 'center', 'middle');
-  }
-
   if(d.gest){
+    esText(ctx, '孕周', ES_X0 + 28, y + 34, '500 12px ' + ES_FONT, ES_FAINT);
+
+    /* 阶段胶囊（右上） */
+    if(d.stage){
+      ctx.font = '600 12.5px ' + ES_FONT;
+      var stW = ctx.measureText(d.stage).width;
+      ctx.fillStyle = 'rgba(232,137,155,.16)';
+      roundRect(ctx, ES_X1 - 28 - stW - 28, y + 20, stW + 28, 28, 14);
+      ctx.fill();
+      esText(ctx, d.stage, ES_X1 - 28 - (stW + 28) / 2, y + 34, '600 12.5px ' + ES_FONT, '#b3607a', 'center', 'middle');
+    }
+
     /* 大号孕周 */
     var bigTxt = String(d.gest.w);
     esText(ctx, bigTxt, ES_X0 + 26, y + 132, '700 92px ' + ES_FONT, ES_INK);
@@ -3674,20 +3935,25 @@ function esDraw(d, scale){
     pg.addColorStop(0, '#f3a0b1'); pg.addColorStop(0.55, '#e8899b'); pg.addColorStop(1, '#eaa96c');
     ctx.fillStyle = pg;
     roundRect(ctx, barX, y + 170, Math.max(9, barW * pct), 9, 4.5); ctx.fill();
-  }else{
-    esText(ctx, '未设置末次月经', ES_X0 + 26, y + 122, '600 30px ' + ES_FONT, ES_INK);
-    esText(ctx, '在「我的」→ 档案里填写后重新生成，这里会显示孕周与进度',
-           ES_X0 + 26, y + 158, '500 11.5px ' + ES_FONT, ES_FAINT);
-  }
 
-  /* 右列：距预产期 / 预产期 */
-  if(d.toEdd !== null){
-    esText(ctx, '距预产期', ES_X1 - 28, y + 70, '500 12.5px ' + ES_FONT, ES_MUTED, 'right');
-    esText(ctx, String(d.toEdd) + ' 天', ES_X1 - 28, y + 108, '700 34px ' + ES_FONT, ES_PINK, 'right');
-    esText(ctx, '预产期 ' + d.edd, ES_X1 - 28, y + 134, '500 12.5px ' + ES_FONT, ES_SOFT, 'right');
+    /* 右列：距预产期 / 预产期 */
+    if(d.toEdd !== null){
+      esText(ctx, '距预产期', ES_X1 - 28, y + 70, '500 12.5px ' + ES_FONT, ES_MUTED, 'right');
+      esText(ctx, String(d.toEdd) + ' 天', ES_X1 - 28, y + 108, '700 34px ' + ES_FONT, ES_PINK, 'right');
+      esText(ctx, '预产期 ' + d.edd, ES_X1 - 28, y + 134, '500 12.5px ' + ES_FONT, ES_SOFT, 'right');
+    }else{
+      esText(ctx, '预产期', ES_X1 - 28, y + 70, '500 12.5px ' + ES_FONT, ES_MUTED, 'right');
+      esText(ctx, '未设置', ES_X1 - 28, y + 108, '700 28px ' + ES_FONT, ES_FAINT, 'right');
+    }
   }else{
-    esText(ctx, '预产期', ES_X1 - 28, y + 70, '500 12.5px ' + ES_FONT, ES_MUTED, 'right');
-    esText(ctx, '未设置', ES_X1 - 28, y + 108, '700 28px ' + ES_FONT, ES_FAINT, 'right');
+    /* 紧凑卡：只写「未设置」与补救路径，不占大块空白 */
+    esText(ctx, '孕周', ES_X0 + 28, y + 28, '500 12px ' + ES_FONT, ES_FAINT);
+    esText(ctx, '未设置末次月经', ES_X0 + 28, y + 60, '600 20px ' + ES_FONT, ES_INK);
+    esText(ctx, '在「我的」→ 档案里填写后重新生成', ES_X0 + 28, y + 82, '500 11px ' + ES_FONT, ES_FAINT);
+    if(d.toEdd !== null){
+      esText(ctx, '预产期', ES_X1 - 28, y + 40, '500 11.5px ' + ES_FONT, ES_MUTED, 'right');
+      esText(ctx, d.edd, ES_X1 - 28, y + 66, '600 15px ' + ES_FONT, ES_SOFT, 'right');
+    }
   }
 
   y += cardH + 32;
@@ -3701,13 +3967,13 @@ function esDraw(d, scale){
     y += 16 + 14;
   }
 
-  /* ---------- 4. 体重概况 ---------- */
-  section('体重概况', '仅供参考，不作判断');
-  var wH = 104;
-  ctx.fillStyle = 'rgba(62,50,58,.035)';
-  roundRect(ctx, ES_X0, y, ES_X1 - ES_X0, wH, 20); ctx.fill();
-
+  /* ---------- 4. 体重概况（没有体重记录时整块不画，不留空态占位） ---------- */
   if(d.weight){
+    section('体重概况', '仅供参考，不作判断');
+    var wH = 104;
+    ctx.fillStyle = 'rgba(62,50,58,.035)';
+    roundRect(ctx, ES_X0, y, ES_X1 - ES_X0, wH, 20); ctx.fill();
+
     var gainTxt = d.weight.gain === null
       ? '—'
       : (d.weight.gain > 0 ? '+' : '') + d.weight.gain.toFixed(1);
@@ -3730,12 +3996,8 @@ function esDraw(d, scale){
                  + ' kg（按孕前 BMI ' + d.weight.bmi.toFixed(1) + ' 计算）'
                : '推荐增重需要先填写孕前身高与体重',
            (ES_X0 + ES_X1) / 2, y + 90, '500 10.5px ' + ES_FONT, ES_FAINT, 'center');
-  }else{
-    esText(ctx, '还没有体重记录', (ES_X0 + ES_X1) / 2, y + 50, '600 14px ' + ES_FONT, ES_MUTED, 'center');
-    esText(ctx, '在「体重」页记一次，这里就会显示孕前与最新体重',
-           (ES_X0 + ES_X1) / 2, y + 76, '500 10.5px ' + ES_FONT, ES_FAINT, 'center');
+    y += wH + 32;
   }
-  y += wH + 32;
 
   /* ---------- 5. 产检台账 ---------- */
   section('产检记录', '共 ' + d.examsTotal + ' 次 · ' + esMoney(d.feeTotal));
@@ -4414,6 +4676,161 @@ function drawWeightChart(hlIndex){
   cv._W = W;
 }
 
+/* ---------------- 关键指标跨次趋势（单指标折线 + 参考区间色带） ---------------- */
+/**
+ * 画某一关键指标的历次值。
+ * 只呈现记录值与参考区间，不写「偏高 / 偏低」这类结论文字。
+ */
+function drawKeyChart(){
+  var cv = $('#keyChart');
+  if(!cv) return;
+
+  var box = $('#kChartBox');
+  var m = keyMetricOf(keyMetricK);
+  var pts = keyMetricPoints(m);
+  var ref = refRangeOf(m.name);
+  if(!pts.length) return;   /* 无数据时由视图层给空态，不画空图 */
+
+  var W = Math.max(280, (box && box.clientWidth) || 320);
+  var H = 208;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+
+  var ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  var L = 46, R = 16, T = 22, B = 28;
+  var plotW = W - L - R;
+  var plotH = H - T - B;
+
+  /* X 轴：按日期映射，只有一个点时居中 */
+  var t0 = d2n(pts[0].date);
+  var t1 = d2n(pts[pts.length - 1].date);
+  var single = (t1 === t0);
+  function xOf(t){
+    return single ? L + plotW / 2 : L + (t - t0) / (t1 - t0) * plotW;
+  }
+
+  /* Y 轴范围：把参考区间上下限一起算进去，色带才不会被裁掉 */
+  var vals = pts.map(function(p){ return p.v; });
+  if(ref && ref.low !== null) vals.push(ref.low);
+  if(ref && ref.high !== null) vals.push(ref.high);
+  var vMin = Math.min.apply(null, vals);
+  var vMax = Math.max.apply(null, vals);
+  var pad = vMax - vMin;
+  if(pad <= 0) pad = Math.abs(vMax) * 0.3 || 1;
+  vMin -= pad * 0.18;
+  vMax += pad * 0.18;
+  function yOf(v){ return T + (1 - (v - vMin) / (vMax - vMin)) * plotH; }
+
+  /* 网格 + 左轴刻度 */
+  ctx.font = '10px -apple-system, "PingFang SC", sans-serif';
+  ctx.textBaseline = 'middle';
+  var step = (vMax - vMin) / 4;
+  var dec = step < 5 ? 1 : 0;
+
+  for(var i = 0; i <= 4; i++){
+    var gv = vMin + step * i;
+    var gy = yOf(gv);
+    ctx.beginPath();
+    ctx.strokeStyle = '#f2eaeb';
+    ctx.lineWidth = 1;
+    ctx.moveTo(L, gy + 0.5);
+    ctx.lineTo(L + plotW, gy + 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#b7adb5';
+    ctx.textAlign = 'right';
+    ctx.fillText(dec ? gv.toFixed(1) : String(Math.round(gv)), L - 8, gy);
+  }
+
+  /* 参考区间色带：上下限都有才填色，单边区间只画虚线 */
+  if(ref){
+    if(ref.low !== null && ref.high !== null){
+      var yh = yOf(ref.high), yl = yOf(ref.low);
+      ctx.fillStyle = 'rgba(158,205,184,.20)';
+      ctx.fillRect(L, yh, plotW, yl - yh);
+      /* 带够高才在带内标区间文字，避免压住折线 */
+      if(yl - yh >= 18){
+        ctx.fillStyle = 'rgba(126,178,155,.9)';
+        ctx.textAlign = 'right';
+        ctx.fillText(refRangeText(ref), L + plotW - 4, (yh + yl) / 2);
+      }
+    }
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(126,178,155,.7)';
+    ctx.lineWidth = 1;
+    [ref.high, ref.low].forEach(function(b){
+      if(b === null) return;
+      var y = yOf(b);
+      ctx.beginPath();
+      ctx.moveTo(L, y + 0.5);
+      ctx.lineTo(L + plotW, y + 0.5);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  /* 折线 */
+  var xy = pts.map(function(p){
+    return { x: xOf(d2n(p.date)), y: yOf(p.v), v: p.v };
+  });
+
+  if(xy.length >= 2){
+    ctx.beginPath();
+    ctx.strokeStyle = '#6b73c9';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    xy.forEach(function(p, k){
+      if(k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+  }
+
+  /* 数据点 + 数值 */
+  xy.forEach(function(p){
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#6b73c9';
+    ctx.stroke();
+
+    ctx.fillStyle = '#5b639f';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(String(Math.round(p.v * 100) / 100), clamp(p.x, L + 12, L + plotW - 12), p.y - 7);
+    ctx.textBaseline = 'middle';
+  });
+
+  /* X 轴日期（最多 4 个） */
+  ctx.fillStyle = '#b7adb5';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+
+  var n = pts.length;
+  var idxs = n === 1 ? [0]
+           : n === 2 ? [0, 1]
+           : n === 3 ? [0, 1, 2]
+           : [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1];
+
+  var used = {};
+  idxs.forEach(function(k){
+    var x = xOf(d2n(pts[k].date));
+    if(used[Math.round(x)]) return;
+    used[Math.round(x)] = 1;
+    ctx.fillText(fmtCN(pts[k].date), clamp(x, L + 14, L + plotW - 14), T + plotH + 9);
+  });
+}
+
 /* 体重图交互 */
 function bindWeightChartEvents(){
   var cv = $('#weightChart');
@@ -4483,6 +4900,7 @@ window.addEventListener('resize', function(){
   if(currentTab === 'metrics' && metricPane === 'lab') drawLabChart(chartHl);
   else if(currentTab === 'metrics' && metricPane === 'weight') drawWeightChart();
   else if(currentTab === 'metrics' && metricPane === 'feeling') drawFeelTrend();
+  else if(currentTab === 'metrics' && metricPane === 'key') drawKeyChart();
 });
 
 /* ==================================================================
@@ -5630,6 +6048,8 @@ function openExamForm(exam, presetType, presetDate){
   var isEdit = !!exam;
   var type = exam ? exam.type : (presetType || 'us1');
   var d = exam || { date: presetDate || todayStr(), hospital:'', result:'ok', items:[], note:'' };
+  /* 下次复查单独存（state.followUps），编辑时按记录 id 取回 */
+  var fu = isEdit ? followUpOf(exam.id) : null;
 
   /* 本次编辑的照片列表（编辑时载入原图） */
   tempImages = (isEdit && Array.isArray(d.images)) ? d.images.slice() : [];
@@ -5672,6 +6092,15 @@ function openExamForm(exam, presetType, presetDate){
     +     items.map(itemRowHtml).join('')
     +   '</div>'
     +   '<button type="button" class="add-item" data-act="add-item">＋ 添加一项指标</button></div>'
+    + '<div class="field"><label>下次复查（可选）</label>'
+    +   '<div style="display:flex;gap:8px;align-items:center">'
+    +     '<input class="input pick-field" id="exFuDate" readonly placeholder="点击选择日期"'
+    +       ' value="' + esc(fu ? fu.date : '') + '" data-act="pick-date" data-target="exFuDate" style="flex:1;min-width:0">'
+    +     '<button type="button" class="btn btn-ghost btn-mini" data-act="clear-fu-date">清除</button>'
+    +   '</div>'
+    +   '<input class="input" id="exFuNote" placeholder="如：复查血常规，带上次报告"'
+    +     ' value="' + esc(fu ? fu.note : '') + '" style="margin-top:8px">'
+    +   '<p class="hint">只帮你自己记着这件事，不推送提醒；未到期的会显示在首页待办里。</p></div>'
     + '<div class="field"><label>医生嘱咐 / 备注</label>'
     +   '<textarea id="exNote" placeholder="如：胎盘位于后壁，注意休息，2 周后复查">' + esc(d.note || '') + '</textarea></div>'
     + '<div class="field"><label>B超单 / 报告照片</label>'
@@ -5714,6 +6143,13 @@ function openExamForm(exam, presetType, presetDate){
 
     var t = $('#exType').dataset.type || 'us1';
 
+    var fuDateEl = $('#exFuDate');
+    var fuNoteEl = $('#exFuNote');
+    var fuDate = fuDateEl ? fuDateEl.value.trim() : '';
+    var fuNote = fuNoteEl ? fuNoteEl.value.trim() : '';
+    var newFu = fuDate ? { date: fuDate, note: fuNote } : null;
+    var examId = isEdit ? exam.id : uid();
+
     if(isEdit){
       exam.date = date;
       exam.type = t;
@@ -5726,7 +6162,7 @@ function openExamForm(exam, presetType, presetDate){
       exam.images = tempImages.slice();
     }else{
       state.exams.push({
-        id: uid(),
+        id: examId,
         date: date,
         type: t,
         hospital: $('#exHospital').value.trim(),
@@ -5739,6 +6175,7 @@ function openExamForm(exam, presetType, presetDate){
         created: Date.now()
       });
     }
+    setFollowUp(examId, newFu);
 
     if(!saveState()){
       /* 空间不足时保留弹层，方便先删掉几张照片再存 */
@@ -5801,31 +6238,40 @@ function refKeyOf(name){
 }
 
 /**
+ * 按指标名查参考区间（不看填的值）。
+ * @param {string} name 指标名（如「血红蛋白」）
+ * @returns {null|Object} 未收录返回 null；否则 {low, high, unit}
+ */
+function refRangeOf(name){
+  var key = refKeyOf(name);
+  if(!key) return null;
+  for(var i = 0; i < REF_RANGES.length; i++){
+    var r = REF_RANGES[i];
+    for(var j = 0; j < r.keys.length; j++){
+      var k = refKeyOf(r.keys[j]);
+      if(key === k || key.indexOf(k) === 0) return { low: r.low, high: r.high, unit: r.unit };
+    }
+  }
+  return null;
+}
+
+/**
  * 指标与参考区间比对。
  * @param {string} name 指标名（如「血红蛋白」）
  * @param {string} value 用户填写的值，非数值直接跳过
  * @returns {null|Object} 未收录返回 null；否则 {low, high, unit, out, dir}
  */
 function refCheck(name, value){
-  var key = refKeyOf(name);
-  if(!key) return null;
   var v = parseFloat(String(value).replace(/[<>≤≥]/g, ''));
   if(isNaN(v)) return null;
-  for(var i = 0; i < REF_RANGES.length; i++){
-    var r = REF_RANGES[i];
-    for(var j = 0; j < r.keys.length; j++){
-      var k = refKeyOf(r.keys[j]);
-      if(key === k || key.indexOf(k) === 0){
-        var out = (r.low !== null && v < r.low) || (r.high !== null && v > r.high);
-        return {
-          low: r.low, high: r.high, unit: r.unit,
-          out: out,
-          dir: (r.high !== null && v > r.high) ? '偏高' : (r.low !== null && v < r.low) ? '偏低' : ''
-        };
-      }
-    }
-  }
-  return null;
+  var r = refRangeOf(name);
+  if(!r) return null;
+  var out = (r.low !== null && v < r.low) || (r.high !== null && v > r.high);
+  return {
+    low: r.low, high: r.high, unit: r.unit,
+    out: out,
+    dir: (r.high !== null && v > r.high) ? '偏高' : (r.low !== null && v < r.low) ? '偏低' : ''
+  };
 }
 
 /** 参考区间文本：如「110–150 g/L」；只有上限时写「≤ 2.5 mm」 */
@@ -5843,6 +6289,7 @@ function openExamDetail(id){
   if(!e) return;
 
   var g = gestAge(e.date);
+  var fu = followUpOf(e.id);
   var body = ''
     + '<div class="card" style="box-shadow:none;background:#fdfbfb;border:1px solid var(--line)">'
     +   '<div class="set-row"><span class="k">检查项目</span><span class="v">' + esc(typeLabel(e.type)) + '</span></div>'
@@ -5851,6 +6298,9 @@ function openExamDetail(id){
     +   (e.fee ? '<div class="set-row"><span class="k">费用</span><span class="v">' + esc(feeText(e)) + '</span></div>' : '')
     +   '<div class="set-row"><span class="k">结论</span><span class="v">'
     +     (e.result === 'ok' ? '正常' : e.result === 'warn' ? '需复查' : e.result === 'bad' ? '异常' : '未判定') + '</span></div>'
+    +   (fu ? '<div class="set-row"><span class="k">下次复查</span><span class="v">' + fmtCN(fu.date)
+            + (followUpDone(e.id, fu.date) ? '　<span class="badge ok">已复查</span>' : '') + '</span></div>' : '')
+    +   (fu && fu.note ? '<div class="set-row"><span class="k">复查备注</span><span class="v">' + esc(fu.note) + '</span></div>' : '')
     + '</div>';
 
   if(e.items && e.items.length){
@@ -6003,6 +6453,7 @@ function exportJson(withPhotos){
     supplements: state.supplements,
     hospitalCard: state.hospitalCard,
     deliveryBag: state.deliveryBag,
+    followUps: state.followUps || {},
     backupMeta: state.backupMeta,
     logs: state.logs || []
   }, null, 2);
@@ -6180,6 +6631,8 @@ function doImport(){
   state.supplements  = normalizeSupplements(d.supplements);
   state.hospitalCard = normalizeHospitalCard(d.hospitalCard);
   state.deliveryBag  = normalizeDeliveryBag(d.deliveryBag);
+  /* 复查按产检 id 存，导入时 id 不变，直接按备份恢复 */
+  state.followUps    = normalizeFollowUps(d.followUps);
   /* 导入不视为一次导出：保留备份里带来的时间戳，没有就置 0，由提醒兜底 */
   state.backupMeta   = { lastExportAt: (d.backupMeta && +d.backupMeta.lastExportAt) || 0 };
   /* 高频流水整表替换：只动 logs 表，不混进整份保存 */
@@ -6654,7 +7107,10 @@ var ACTS = {
         }
         if(kind === 'lab')         state.labs    = state.labs.filter(function(x){ return x.id !== rid; });
         else if(kind === 'weight') state.weights = state.weights.filter(function(x){ return x.id !== rid; });
-        else                       state.exams   = state.exams.filter(function(x){ return x.id !== rid; });
+        else{
+          state.exams = state.exams.filter(function(x){ return x.id !== rid; });
+          setFollowUp(rid, null);   /* 复查挂在产检 id 上，记录删了也要一起清掉 */
+        }
         saveState(); render(); toast('已删除');
       }, true);
   },
@@ -6833,6 +7289,11 @@ var ACTS = {
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
+  /* ---- 关键指标：切换指标（只重绘页面，保持当前滚动位置） ---- */
+  'key-metric': function(el){
+    keyMetricK = el.dataset.v || 'hb';
+    render();
+  },
 
   /* ---- 体重 ---- */
   'add-weight': function(){
@@ -6905,6 +7366,7 @@ var ACTS = {
       '删除',
       function(){
         state.exams = state.exams.filter(function(x){ return x.id !== eid; });
+        setFollowUp(eid, null);
         saveState(); render(); toast('已删除');
       },
       true,
@@ -6951,6 +7413,10 @@ var ACTS = {
   'del-item': function(el){
     var row = el.closest('.item-row');
     if(row) row.remove();
+  },
+  'clear-fu-date': function(){
+    var inp = $('#exFuDate');
+    if(inp) inp.value = '';
   },
 
   /* ---- 导入导出 ---- */
@@ -7008,6 +7474,7 @@ var ACTS = {
         state.labs = [];
         state.weights = [];
         state.exams = [];
+        state.followUps = {};
         state.supplements.days = {};
         state.deliveryBag.checked = {};
         replaceLogsState([]);

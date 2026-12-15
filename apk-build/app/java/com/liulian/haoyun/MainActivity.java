@@ -1189,6 +1189,8 @@ public class MainActivity extends Activity {
             root.put("supplements", readMisc(db, "supplements"));
             root.put("hospitalCard", readMisc(db, "hospitalCard"));
             root.put("deliveryBag", readMisc(db, "deliveryBag"));
+            /* v1.7.3 新增状态：产检「下次复查」，按产检 id 存的映射 */
+            root.put("followUps", readMisc(db, "followUps"));
             /* v1.5.1：备份新鲜度，记录最后一次导出时间戳 */
             root.put("backupMeta", readMisc(db, "backupMeta"));
 
@@ -1270,6 +1272,7 @@ public class MainActivity extends Activity {
                 writeMisc(db, "supplements", root.optJSONObject("supplements"));
                 writeMisc(db, "hospitalCard", root.optJSONObject("hospitalCard"));
                 writeMisc(db, "deliveryBag", root.optJSONObject("deliveryBag"));
+                writeMisc(db, "followUps", root.optJSONObject("followUps"));
                 writeMisc(db, "backupMeta", root.optJSONObject("backupMeta"));
 
                 JSONArray labs = root.optJSONArray("labs");
