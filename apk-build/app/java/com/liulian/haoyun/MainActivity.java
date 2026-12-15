@@ -108,6 +108,9 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);         // 允许读取用户选择的文件
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setTextZoom(100);                    // 固定字号，避免系统缩放打乱布局
+        settings.setSupportZoom(false);               // 禁止双指缩放，保持记录页布局稳定
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
 
         // 页面链接都在本 WebView 内打开；tel: / sms: / mailto: 交给系统处理（医院信息卡的拨号）
         webView.setWebViewClient(new WebViewClient() {
@@ -242,6 +245,40 @@ public class MainActivity extends Activity {
                         Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    /**
+     * 数据写入后刷新全部桌面组件，让桌面尽快反映新数据。
+     * 失败静默：widget 刷新不影响主流程。
+     */
+    private void refreshWidget() {
+        try {
+            HaoyunWidgetProvider.refreshAll(this);
+        } catch (Exception ignored) {
+            /* 忽略 */
+        }
+    }
+
+    /**
+     * 回传桌面组件状态给页面。
+     * 从桌面（手动添加 / 删除组件）返回 App 时触发，刷新设置页入口的「已添加/未添加」标签。
+     */
+    private void notifyWidgetStatus() {
+        if (webView == null) {
+            return;
+        }
+        final boolean pinned = HaoyunWidgetProvider.isPinned(this);
+        webView.post(new Runnable() {
+            @Override
+            public void run() {
+                if (webView == null) {
+                    return;
+                }
+                webView.evaluateJavascript(
+                        "window.__onWidgetStatus && window.__onWidgetStatus("
+                                + pinned + ")", null);
+            }
+        });
     }
 
     /* ==================== 原生桥 ==================== */
@@ -686,6 +723,7 @@ public class MainActivity extends Activity {
             try {
                 db = openDb();
                 writeAll(db, new JSONObject(json));
+                refreshWidget();
                 return true;
             } catch (Exception e) {
                 return false;
@@ -694,6 +732,14 @@ public class MainActivity extends Activity {
                     db.close();
                 }
             }
+        }
+
+        /* ==================== 桌面组件桥 ==================== */
+
+        /** 桌面组件是否已添加到桌面（以系统查询为准，不用本地偏好） */
+        @JavascriptInterface
+        public boolean isWidgetPinned() {
+            return HaoyunWidgetProvider.isPinned(MainActivity.this);
         }
 
         /* ==================== 高频流水：logs 增量接口 ==================== */
@@ -736,7 +782,11 @@ public class MainActivity extends Activity {
             SQLiteDatabase db = null;
             try {
                 db = openDb();
-                return db.delete("logs", "id=?", new String[]{id}) > 0;
+                boolean deleted = db.delete("logs", "id=?", new String[]{id}) > 0;
+                if (deleted) {
+                    refreshWidget();
+                }
+                return deleted;
             } catch (Exception e) {
                 return false;
             } finally {
@@ -772,6 +822,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     db.setTransactionSuccessful();
+                    refreshWidget();
                     return count;
                 } finally {
                     db.endTransaction();
@@ -803,6 +854,7 @@ public class MainActivity extends Activity {
                 }
                 db = openDb();
                 db.insertWithOnConflict("logs", null, logValues(o), SQLiteDatabase.CONFLICT_REPLACE);
+                refreshWidget();
                 return true;
             } catch (Exception e) {
                 return false;
@@ -1430,6 +1482,13 @@ public class MainActivity extends Activity {
     }
 
     /* ==================== 生命周期 ==================== */
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从桌面 pin 确认框 / 外部返回时，把最新组件状态推给页面，刷新入口标签
+        notifyWidgetStatus();
+    }
 
     @Override
     public void onBackPressed() {

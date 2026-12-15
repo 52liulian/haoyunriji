@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面组件布局（4x2）：复用概览页头部 hero 的视觉结构
+  第一行 阶段胶囊 + 日期 / 第二行 大号孕周 / 第三行 距预产期与预产期 /
+  第四行 孕期进度条 / 第五行 已孕天数与百分比
+  全部使用 RemoteViews 支持的控件（LinearLayout / TextView / ProgressBar / View）
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wkRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:paddingLeft="16dp"
+    android:paddingRight="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
+
+    <!-- 第一行：阶段胶囊 + 日期 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/wkPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill"
+            android:paddingLeft="9dp"
+            android:paddingRight="9dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="孕中期"
+            android:textColor="#9c5a6c"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/wkDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="12月15日"
+            android:textColor="#a58d93"
+            android:textSize="11sp"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <!-- 第二行：大号孕周（数字与单位分开，模拟 hero 的字号对比） -->
+    <LinearLayout
+        android:id="@+id/wkWeekRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="bottom"
+        android:layout_marginTop="6dp">
+
+        <TextView
+            android:id="@+id/wkWeekNum"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="24"
+            android:textColor="#3e323a"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="3dp"
+            android:layout_marginRight="8dp"
+            android:paddingBottom="3dp"
+            android:text="周"
+            android:textColor="#7d6670"
+            android:textSize="13sp"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/wkDayNum"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="4"
+            android:textColor="#3e323a"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="3dp"
+            android:paddingBottom="3dp"
+            android:text="天"
+            android:textColor="#7d6670"
+            android:textSize="13sp"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+    <!-- 第三行：距预产期 + 预产期 -->
+    <TextView
+        android:id="@+id/wkMeta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="距预产期还有 108 天 · 预产期 2027-04-02"
+        android:textColor="#8b7278"
+        android:textSize="12sp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:includeFontPadding="false" />
+
+    <!-- 弹性留白：让进度条与底行贴近卡片底部 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:includeFontPadding="false" />
+
+    <!-- 第四行：孕期进度条 -->
+    <ProgressBar
+        android:id="@+id/wkProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:max="100"
+        android:progress="60"
+        android:progressDrawable="@drawable/widget_progress"
+        android:progressTint="@null"
+        android:progressBackgroundTint="@null" />
+
+    <!-- 第五行：已孕天数 + 百分比 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/wkDays"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="已孕 172 天"
+            android:textColor="#a08a90"
+            android:textSize="11sp"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/wkPct"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="61%"
+            android:textColor="#a08a90"
+            android:textSize="11sp"
+            android:includeFontPadding="false" />
+    </LinearLayout>
+
+</LinearLayout>

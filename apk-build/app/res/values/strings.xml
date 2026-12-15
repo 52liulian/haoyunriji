@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">好孕日记</string>
+    <!-- 桌面组件：小组件列表里显示的名称与简介 -->
+    <string name="widget_label">好孕日记 · 孕周</string>
+    <string name="widget_desc">在桌面显示当前孕周、距预产期天数与预产期</string>
 </resources>

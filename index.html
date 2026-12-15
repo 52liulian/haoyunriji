@@ -2,7 +2,7 @@
 <html data-page-node-id="4SzfqgGgmaN3DXHNFRRCHo" lang="zh-CN">
 <head data-page-node-id="lI7epVQISyJh1uHV8goOu8">
 <meta data-page-node-id="8Dhai4QiC0tmEPZrkrsVBv" charset="UTF-8">
-<meta data-page-node-id="DUAy3KGM2dwLXT9mC2paWM" content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+<meta data-page-node-id="DUAy3KGM2dwLXT9mC2paWM" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
 <meta data-page-node-id="SvZWxj7Sf1bg2eCWCYPFD2" content="#fbf7f6" name="theme-color">
 <title data-page-node-id="BK2nb5KzjtJb0z6a79NDaV" data-pnid-children="4uLTxNF96JDM4LxrYYv1kx">好孕日记 · 孕期检查记录</title>
 <style data-page-node-id="FF2MPuGY5sHr470C20Ja0v" data-pnid-children="ZCizb0eQjwYh0Vt4NPp0qS">
@@ -29,7 +29,7 @@
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;touch-action:pan-x pan-y}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   background:var(--bg);color:var(--ink);line-height:1.55;
@@ -3017,6 +3017,22 @@ function saveImage(filename, dataUrl){
 }
 
 /* ---------------- 设置 ---------------- */
+/* 桌面组件状态（仅安卓 App 有意义）：以原生系统查询为准，不存本地偏好 */
+var widgetStatus = { pinned:false };
+function fetchWidgetStatus(){
+  try{
+    if(window.AndroidBridge){
+      widgetStatus.pinned = !!window.AndroidBridge.isWidgetPinned();
+    }
+  }catch(err){}
+  return widgetStatus;
+}
+/* 原生层 onResume 回传最新状态：从桌面添加 / 删除组件后回到 App 时刷新入口标签 */
+window.__onWidgetStatus = function(pinned){
+  widgetStatus = { pinned:!!pinned };
+  if(currentTab === 'settings') render();
+};
+
 function viewSettings(){
   var p = state.profile;
   var g = gestAge(todayStr());
@@ -3088,6 +3104,22 @@ function viewSettings(){
        +   '</div>'
        +   '<p class="placeholder-note" style="margin-top:10px">调大后正文、卡片和表单一起放大；偏好只存本机，不会写进备份。</p>'
        + '</div>';
+
+  /* 桌面组件：仅安卓 App 显示（浏览器无 widget），状态每次渲染从原生层拉取 */
+  if(window.AndroidBridge){
+    var ws = fetchWidgetStatus();
+    html += '<div class="sec-title"><h3>桌面</h3></div>';
+    html += '<div class="card">';
+    if(ws.pinned){
+      html += '<div class="set-row"><span class="k">桌面组件</span><span class="v" style="color:var(--accent)">已添加到桌面</span></div>'
+           +  '<p class="placeholder-note" style="margin-top:6px">桌面已显示孕周、距预产期与孕期进度；在 App 里记录后会自动刷新。</p>';
+    }else{
+      html += '<div class="set-row"><span class="k">桌面组件</span><span class="v">未添加</span></div>'
+           +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记 · 孕周」→ 拖到桌面即可。'
+           +  '添加后不用打开 App 也能看到孕周。</p>';
+    }
+    html += '</div>';
+  }
 
   html += '<p class="placeholder-note">所有数据只保存在这台设备上，不会上传到任何服务器。换手机或清理数据前，先「导出备份」，之后用「导入备份」恢复。轻量备份不含报告照片；整包搬家请在「导出备份」弹窗里选「换机搬家 · 含原图」。<br><br>'
        +  '本工具用于个人记录，检查结果与诊断请以医生意见为准。</p>';

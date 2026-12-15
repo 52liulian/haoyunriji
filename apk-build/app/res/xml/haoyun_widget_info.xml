@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面组件配置：单尺寸 4x2（横向铺满一行），30 分钟系统定时兜底刷新，
+  主动刷新由 MainActivity 写库成功后触发。
+  minWidth/minHeight 是旧版本系统的实际约束（4 列 ≈ 250dp、2 行 ≈ 110dp），
+  targetCellWidth/Height 供 Android 12+ 精确按 4x2 排布。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_haoyun"
+    android:previewImage="@mipmap/ic_launcher"
+    android:resizeMode="none"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_desc" />
