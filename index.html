@@ -1159,8 +1159,8 @@ function loadState(){
     deliveryBag: normalizeDeliveryBag(null),
     /* 产检「下次复查」：按产检 id 存的独立映射，不占 exams 表字段 */
     followUps: {},
-    /* 备份新鲜度：只记最后一次导出的时间戳，用于设置页提醒 */
-    backupMeta: { lastExportAt: 0 },
+    /* 备份新鲜度：手动导出的时间戳 + 每周自动备份的时间戳（只在本机） */
+    backupMeta: { lastExportAt: 0, lastAutoAt: 0, lastTryAt: 0 },
     logs: []
   };
   try{
@@ -1196,7 +1196,12 @@ function loadState(){
         base.deliveryBag  = normalizeDeliveryBag(s.deliveryBag);
         /* 兼容 v1.7.2 及更早没有「下次复查」的版本 */
         base.followUps    = normalizeFollowUps(s.followUps);
-        base.backupMeta   = { lastExportAt: (s.backupMeta && +s.backupMeta.lastExportAt) || 0 };
+        /* 备份元信息：手动导出计时 + 自动备份计时（v1.7.5 新增 lastAutoAt / lastTryAt） */
+        base.backupMeta = {
+          lastExportAt: (s.backupMeta && +s.backupMeta.lastExportAt) || 0,
+          lastAutoAt: (s.backupMeta && +s.backupMeta.lastAutoAt) || 0,
+          lastTryAt: (s.backupMeta && +s.backupMeta.lastTryAt) || 0
+        };
         /* 兼容早期没有高频流水的版本 */
         base.logs = Array.isArray(s.logs) ? s.logs : [];
       }
@@ -3369,9 +3374,11 @@ function viewSettings(){
        + '</div>';
 
   html += '<div class="sec-title"><h3>数据</h3></div>';
-  /* 统计报告照片数量与占用空间 */
-  var ps = photoStats();
-  var imgCount = ps.count, imgSize = fmtSize(ps.bytes);
+  /* 体积统计走原生 stat：照片目录（原图 + 缩略图）、数据库、自动备份分列显示 */
+  var usage = storageUsage();
+  var imgCount = usage.photoCount;
+  var imgSize = fmtSize(usage.photosBytes);
+  var avgSize = imgCount ? fmtSize(Math.round(usage.photosBytes / imgCount)) : '—';
   var feeSum = feeSummary();
 
   /* 备份新鲜度：从没导出过、或距上次导出超过 30 天时温和提醒（有记录才提示） */
@@ -3395,7 +3402,14 @@ function viewSettings(){
        +   '<div class="set-row"><span class="k">补剂打卡</span><span class="v">' + Object.keys(state.supplements.days || {}).length + ' 天</span></div>'
        +   '<div class="set-row"><span class="k">身体感受</span><span class="v">' + feelingRecords().length + ' 条</span></div>'
        +   '<div class="set-row"><span class="k">待产包</span><span class="v">' + bagProgress().done + ' / ' + bagProgress().total + ' 项</span></div>'
-       +   '<div class="set-row"><span class="k">报告照片</span><span class="v">' + imgCount + ' 张 · ' + imgSize + '</span></div>'
+       +   '<div class="set-row"><span class="k">报告照片</span><span class="v">' + imgCount + ' 张 · ' + imgSize
+       +      (usage.estimate ? '（估算）' : '') + '</span></div>'
+       +   '<div class="set-row"><span class="k">平均每张</span><span class="v">' + avgSize + '</span></div>'
+       +   '<div class="set-row"><span class="k">数据库</span><span class="v">'
+       +      (usage.estimate ? '需在 App 内查看' : fmtSize(usage.dbBytes)) + '</span></div>'
+       +   '<div class="set-row"><span class="k">自动备份</span><span class="v">'
+       +      (usage.estimate ? '需在 App 内查看' : usage.backupCount + ' 份 · ' + fmtSize(usage.backupBytes))
+       +    '</span></div>'
        +   '<div class="set-actions" style="margin-top:14px">'
        +     '<button class="btn btn-ghost" data-act="export-json">导出备份</button>'
        +     '<button class="btn btn-ghost" data-act="import-json">导入备份</button>'
@@ -3403,10 +3417,35 @@ function viewSettings(){
        +     '<button class="btn btn-danger" data-act="clear-all">清空数据</button>'
        +   '</div>'
        +   '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="export-photos">导出报告照片到相册</button>'
+       +   '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="switch-phone">换新手机 · 搬家步骤</button>'
        +   '<p class="placeholder-note" style="margin-top:10px">点「导出备份」会先让你选：轻量备份只含文字与指标（几十 KB），换机搬家才连报告照片一起打包。'
        +     (lastExportAt ? '上次备份：' + new Date(lastExportAt).toLocaleDateString('zh-CN') + '。' : '')
        +   '</p>'
        + '</div>';
+
+  /* 自动备份：每周一份轻量快照，存本机私有目录，可一键恢复 */
+  html += '<div class="sec-title"><h3>自动备份</h3></div>';
+  html += '<div class="card">';
+  var autoList = listAutoBackups();
+  if(!autoBackupBridge()){
+    html += '<p class="placeholder-note">自动备份在安卓 App 内生效：距上次自动备份满 7 天、打开 App 时自动存一份只含文字与指标的快照（不含报告原图）。</p>';
+  }else if(!autoList.length){
+    html += '<p class="placeholder-note">还没有自动备份。打开 App 且距上次满 7 天时，会自动存一份只含文字与指标的快照；报告原图仍需用「换机搬家 · 含原图」手动导出。</p>';
+  }else{
+    autoList.forEach(function(b, i){
+      html += '<div style="display:flex;align-items:center;gap:10px;padding:9px 0'
+           +      (i ? ';border-top:1px dashed var(--line)' : '') + '">'
+           +   '<div style="flex:1;min-width:0">'
+           +     '<div style="font-size:13px">' + autoBackupLabel(b) + (i === 0 ? '（最近）' : '') + '</div>'
+           +     '<div style="font-size:11.5px;color:var(--ink3);margin-top:2px">'
+           +       fmtSize(b.size) + ' · 只含文字与指标</div>'
+           +   '</div>'
+           +   '<button class="btn btn-ghost btn-mini" data-act="auto-restore" data-name="' + esc(b.name) + '">恢复</button>'
+           + '</div>';
+    });
+    html += '<p class="placeholder-note" style="margin-top:10px">只保留最近 4 份。恢复会覆盖当前记录（本机已有的报告照片保留），恢复前建议先手动导出一次。</p>';
+  }
+  html += '</div>';
 
   /* 显示：字号三档，偏好只存本机，不进备份 */
   html += '<div class="sec-title"><h3>显示</h3></div>';
@@ -6272,8 +6311,16 @@ function renderExamTypePicker(currentKey){
 var tempImages = [];        // 表单编辑期间的照片数组
 var IMG_MAX = 1400;         // 保存用长边上限（px）
 var IMG_QUALITY = 0.78;     // 保存用 JPEG 质量
+var IMG_TARGET_BYTES = 532480;  // 单张入库目标体积（520 KB），超出才二次压缩
 var THUMB_MAX = 220;        // 缩略图长边
 var SHOT_LIMIT = 12;        // 单条记录最多张数
+
+/** dataURL 的近似字节数（base64 按 3/4 折算） */
+function dataUrlBytes(url){
+  if(!url) return 0;
+  var comma = url.indexOf(',');
+  return Math.round((url.length - comma - 1) * 0.75);
+}
 
 /** 按长边限制把图片绘到 canvas（白底，避免透明 PNG 变黑） */
 function imageToCanvas(img, maxSide){
@@ -6288,7 +6335,9 @@ function imageToCanvas(img, maxSide){
   return cv;
 }
 
-/** 读取并压缩一张图片 -> { data, thumb, w, h } */
+/** 读取并压缩一张图片 -> { data, thumb, w, h }
+ *  首轮按 1400 / 0.78 保证报告文字清晰；超过 520 KB 时逐级收长边与质量，
+ *  最多再压两轮，避免个别复杂照片把库撑大。 */
 function compressImage(file){
   return new Promise(function(resolve, reject){
     if(!file || !/^image\//.test(file.type || '')){
@@ -6304,9 +6353,15 @@ function compressImage(file){
       img.onload = function(){
         try{
           var big = imageToCanvas(img, IMG_MAX);
+          var data = big.toDataURL('image/jpeg', IMG_QUALITY);
+          var retry = [[1150, 0.72], [980, 0.68]];
+          for(var i = 0; i < retry.length && dataUrlBytes(data) > IMG_TARGET_BYTES; i++){
+            big = imageToCanvas(img, retry[i][0]);
+            data = big.toDataURL('image/jpeg', retry[i][1]);
+          }
           var small = imageToCanvas(img, THUMB_MAX);
           resolve({
-            data: big.toDataURL('image/jpeg', IMG_QUALITY),
+            data: data,
             thumb: small.toDataURL('image/jpeg', 0.62),
             w: big.width,
             h: big.height
@@ -7262,16 +7317,17 @@ function fmtSize(bytes){
 }
 
 /**
- * 导出备份。
- * withPhotos=false（默认）：纯数据包，不含照片 base64。几十张原图就是几百 MB，
- *   WebView 里 stringify + btoa 极易 OOM，日常备份走这条。
- * withPhotos=true：完整包，连照片一起写进去，用于换手机整包搬家。
+ * 组装备份 JSON 文本。
+ * 手动导出与每周自动备份共用同一份结构，避免两处字段走偏。
+ *
+ * @param {boolean} withPhotos 是否连照片 base64 一起打包
+ * @returns {string} 可直接落盘的 JSON 文本
  */
-function exportJson(withPhotos){
+function buildBackupJson(withPhotos){
   var st = photoStats();
   var withImg = !!withPhotos && st.count > 0;
 
-  var data = JSON.stringify({
+  return JSON.stringify({
     app: 'haoyun-journal',
     version: 3,
     exportedAt: new Date().toISOString(),
@@ -7289,6 +7345,19 @@ function exportJson(withPhotos){
     backupMeta: state.backupMeta,
     logs: state.logs || []
   }, null, 2);
+}
+
+/**
+ * 导出备份。
+ * withPhotos=false（默认）：纯数据包，不含照片 base64。几十张原图就是几百 MB，
+ *   WebView 里 stringify + btoa 极易 OOM，日常备份走这条。
+ * withPhotos=true：完整包，连照片一起写进去，用于换手机整包搬家。
+ */
+function exportJson(withPhotos){
+  var st = photoStats();
+  var withImg = !!withPhotos && st.count > 0;
+
+  var data = buildBackupJson(withPhotos);
 
   var name = '好孕日记备份-' + todayStr() + (withImg ? '-含照片' : '') + '.json';
 
@@ -7309,10 +7378,162 @@ function exportJson(withPhotos){
 
 /** 导出成功后记录时间戳，供设置页「备份新鲜度」提醒使用 */
 function markBackupExported(){
-  if(!state.backupMeta) state.backupMeta = { lastExportAt: 0 };
+  if(!state.backupMeta) state.backupMeta = { lastExportAt: 0, lastAutoAt: 0, lastTryAt: 0 };
   state.backupMeta.lastExportAt = Date.now();
   saveState();
   render();
+}
+
+/* ==================== 体积统计与自动备份 ==================== */
+
+/**
+ * 数据体积统计：优先走原生 stat（能覆盖历史照片），无桥接时退回内存估算。
+ * 老实现只累加 im.size，而该字段仅本次会话新加的照片才有，历史照片会显示 0 KB。
+ *
+ * @returns {Object} {photoCount, photosBytes, dbBytes, backupCount, backupBytes, estimate}
+ */
+function storageUsage(){
+  if(window.AndroidBridge && typeof window.AndroidBridge.storageUsage === 'function'){
+    try{
+      var raw = window.AndroidBridge.storageUsage();
+      var o = raw ? JSON.parse(raw) : null;
+      if(o && typeof o.photosBytes === 'number'){
+        o.estimate = false;
+        return o;
+      }
+    }catch(e){ /* 落到底下的估算分支 */ }
+  }
+  var st = photoStats();
+  return {
+    photoCount: st.count, photosBytes: st.bytes, dbBytes: 0,
+    backupCount: 0, backupBytes: 0, files: {}, estimate: true
+  };
+}
+
+/* 自动备份：距上次满 7 天补一份轻量快照，只留最近 4 份 */
+var AUTO_BACKUP_DAYS = 7;
+var autoBackupCache = null;
+
+/** 原生自动备份接口是否齐全；老 APK 缺接口时整块跳过 */
+function autoBackupBridge(){
+  return !!(window.AndroidBridge
+    && typeof window.AndroidBridge.autoBackup === 'function'
+    && typeof window.AndroidBridge.listBackups === 'function'
+    && typeof window.AndroidBridge.readBackup === 'function');
+}
+
+/** 自动备份列表（新到旧）；一次渲染只调一次原生 */
+function listAutoBackups(){
+  if(autoBackupCache) return autoBackupCache;
+  var out = [];
+  if(autoBackupBridge()){
+    try{
+      var raw = window.AndroidBridge.listBackups();
+      var o = raw ? JSON.parse(raw) : null;
+      if(o && Array.isArray(o.items)) out = o.items;
+    }catch(e){ /* 读不到就当没有，不影响设置页渲染 */ }
+  }
+  autoBackupCache = out;
+  return out;
+}
+
+/** 备份条目展示文案：优先用文件名里的时间，读不出再用文件修改时间 */
+function autoBackupLabel(b){
+  var m = /auto-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec((b && b.name) || '');
+  if(m) return (+m[2]) + '月' + (+m[3]) + '日 ' + m[4] + ':' + m[5];
+  if(b && b.time) return new Date(b.time).toLocaleString('zh-CN');
+  return '自动备份';
+}
+
+/** 是否该补一份自动备份：有记录、距上次满 7 天、今天还没试过 */
+function autoBackupPending(){
+  var recCount = state.labs.length + state.weights.length + state.exams.length + (state.logs || []).length;
+  if(!recCount) return false;
+  var meta = state.backupMeta || {};
+  var last = +meta.lastAutoAt || 0;
+  if(last && Date.now() - last < AUTO_BACKUP_DAYS * DAY) return false;
+  var tried = +meta.lastTryAt || 0;
+  if(tried && localDate(new Date(tried)) === todayStr()) return false;
+  return true;
+}
+
+/**
+ * 启动后的自动备份检查：满足条件就静默写一份。
+ * 不 toast、不弹层——备份是保底动作，不打断打开 App 的动线；失败只记时间戳，
+ * 同一天不再重试，避免每次启动都做一次无用写入。
+ */
+function maybeAutoBackup(){
+  if(!autoBackupBridge() || !autoBackupPending()) return;
+  setTimeout(function(){
+    var res = null;
+    try{ res = JSON.parse(window.AndroidBridge.autoBackup(buildBackupJson(false)) || 'null'); }catch(e){}
+    if(!state.backupMeta) state.backupMeta = { lastExportAt: 0 };
+    if(res && res.ok){
+      state.backupMeta.lastAutoAt = Date.now();
+      state.backupMeta.lastTryAt = 0;
+    }else{
+      state.backupMeta.lastTryAt = Date.now();
+    }
+    autoBackupCache = null;
+    saveState();
+  }, 1500);
+}
+
+/**
+ * 恢复一份自动备份：覆盖当前记录，本机已有的报告照片按导入逻辑保留。
+ * 只覆盖数据，本机的导出/自动备份时间戳不跟着回退，避免「该导出了」误报。
+ *
+ * @param {string} name 备份文件名
+ */
+function restoreAutoBackup(name){
+  if(!name) return;
+  confirmSheet('恢复自动备份',
+    '将用这份备份覆盖当前记录（本机已有的报告照片会保留）。恢复前建议先手动导出一次，确定恢复吗？',
+    '恢复', function(){
+      var text = '';
+      try{ text = window.AndroidBridge.readBackup(name); }catch(e){}
+      if(!text){ toast('读取备份失败，请重试'); return; }
+      var d = null;
+      try{ d = JSON.parse(text); }catch(e){}
+      if(!d || !d.app){ toast('备份内容无法识别'); return; }
+      var cur = state.backupMeta || {};
+      /* 只保留本机的导出计时；自动备份计时由 doImport 内部原样保留 */
+      d.backupMeta = { lastExportAt: cur.lastExportAt || 0 };
+      autoBackupCache = null;
+      pendingImport = d;
+      doImport();
+    }, true);
+}
+
+/** 换机引导：三步说明 + 两个真按钮，纯页面逻辑，不碰数据 */
+function openSwitchPhone(){
+  var st = photoStats();
+  openSheet('换新手机',
+    '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
+    +   '<b style="font-size:13.5px">① 旧手机上导出</b>'
+    +   '<div style="font-size:12.5px;color:var(--ink2);margin-top:6px;line-height:1.65">'
+    +     '点下方「导出完整备份」，在弹出选项里选「换机搬家 · 含原图」。只导轻量备份的话，新手机上报告照片不会回来。'
+    +   '</div>'
+    + '</div>'
+    + '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
+    +   '<b style="font-size:13.5px">② 把文件送到新手机</b>'
+    +   '<div style="font-size:12.5px;color:var(--ink2);margin-top:6px;line-height:1.65">'
+    +     '微信「文件传输助手」、数据线或网盘都可以。文件名形如「好孕日记备份-日期-含照片.json」，别改后缀。'
+    +   '</div>'
+    + '</div>'
+    + '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
+    +   '<b style="font-size:13.5px">③ 新手机装好 App 后导入</b>'
+    +   '<div style="font-size:12.5px;color:var(--ink2);margin-top:6px;line-height:1.65">'
+    +     '装同一个 APK，点下方「导入备份」选那个文件。导入会覆盖新机当前记录，照片随完整包一起恢复。'
+    +   '</div>'
+    + '</div>'
+    + '<p class="placeholder-note">'
+    +   (st.count
+        ? '本机现有 ' + st.count + ' 张报告照片，完整备份会把它们一起打包。'
+        : '本机还没有报告照片，完整备份与轻量备份体积一样。')
+    + '</p>',
+    '<button class="btn btn-primary btn-block" data-act="switch-phone-export">导出完整备份（含原图）</button>'
+    + '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="switch-phone-import">在新手机上导入备份</button>');
 }
 
 /** 导出前先让用户选轻重：轻量备份 / 换机搬家（含原图） */
@@ -7465,8 +7686,14 @@ function doImport(){
   state.deliveryBag  = normalizeDeliveryBag(d.deliveryBag);
   /* 复查按产检 id 存，导入时 id 不变，直接按备份恢复 */
   state.followUps    = normalizeFollowUps(d.followUps);
-  /* 导入不视为一次导出：保留备份里带来的时间戳，没有就置 0，由提醒兜底 */
-  state.backupMeta   = { lastExportAt: (d.backupMeta && +d.backupMeta.lastExportAt) || 0 };
+  /* 导入不视为一次导出：导出时间戳沿用备份里的值，没有就置 0 由提醒兜底。
+     自动备份时间戳是本机属性，导入前后保持不变——否则恢复一份旧包后，
+     下次启动会立刻又写一份，白占一份轮转名额。 */
+  var keepAutoAt = (state.backupMeta && +state.backupMeta.lastAutoAt) || 0;
+  state.backupMeta = {
+    lastExportAt: (d.backupMeta && +d.backupMeta.lastExportAt) || 0,
+    lastAutoAt: keepAutoAt
+  };
   /* 高频流水整表替换：只动 logs 表，不混进整份保存 */
   replaceLogsState(Array.isArray(d.logs) ? d.logs : []);
 
@@ -8318,6 +8545,22 @@ var ACTS = {
     doImport();
   },
 
+  /* ---- 体积 / 自动备份 / 换机引导 ---- */
+  'auto-restore': function(el){
+    restoreAutoBackup(el.dataset.name);
+  },
+  'switch-phone': function(){
+    openSwitchPhone();
+  },
+  'switch-phone-export': function(){
+    closeSheet();
+    setTimeout(function(){ exportJsonFull(); }, 180);
+  },
+  'switch-phone-import': function(){
+    closeSheet();
+    setTimeout(function(){ $('#fileInput').click(); }, 180);
+  },
+
   /* ---- 设置：清空 ---- */
   'clear-all': function(){
     confirmSheet('清空数据',
@@ -8454,6 +8697,9 @@ render = function(){
     }, 60);
   }
 };
+
+/* 首屏稳定后再检查自动备份：满足 7 天且本机有记录才静默补一份 */
+maybeAutoBackup();
 
 })();
 </script>

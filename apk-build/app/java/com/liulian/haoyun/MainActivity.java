@@ -58,6 +58,8 @@ import org.json.JSONObject;
  *    新增 misc 键值表存放爸爸行动清单勾选、出生办理指南选择等零散状态。
  * 7. 照片旁路：load() 对已落盘照片只回传文件名 + 缩略图，原图由页面按需 readPhoto()；
  *    新增 savePhoto() 让页面在添加照片时单张落盘。save(json) 不再反复搬运照片 base64。
+ * 8. v1.7.5：新增 storageUsage() 统计照片 / 数据库 / 自动备份体积；autoBackup() 在私有
+ *    backups 目录写每周轻量快照（只留最近 4 份），listBackups() / readBackup() 供设置页恢复。
  */
 public class MainActivity extends Activity {
 
@@ -690,6 +692,191 @@ public class MainActivity extends Activity {
                 return o.toString();
             } catch (Exception e) {
                 return "";
+            }
+        }
+
+        /* ==================== 数据体积与自动备份 ==================== */
+
+        /** 自动备份目录（应用私有空间，与照片同级，卸载时由系统清除） */
+        private static final String BACKUP_DIR = "backups";
+
+        /** 自动备份目录；不存在时创建 */
+        private File getBackupsDir() {
+            File dir = new File(getFilesDir(), BACKUP_DIR);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            return dir;
+        }
+
+        /** 目录里的自动备份文件，按修改时间从新到旧 */
+        private List<File> listBackupFiles() {
+            List<File> list = new ArrayList<>();
+            File[] fs = getBackupsDir().listFiles();
+            if (fs != null) {
+                for (File f : fs) {
+                    if (f.isFile() && f.getName().endsWith(".json")) {
+                        list.add(f);
+                    }
+                }
+            }
+            java.util.Collections.sort(list, new java.util.Comparator<File>() {
+                @Override
+                public int compare(File a, File b) {
+                    return Long.valueOf(b.lastModified()).compareTo(a.lastModified());
+                }
+            });
+            return list;
+        }
+
+        /**
+         * 自动备份轮转：只保留最新的 keep 份。
+         *
+         * @param keep 保留份数
+         * @return 实际删掉的文件数
+         */
+        private int pruneBackups(int keep) {
+            List<File> list = listBackupFiles();
+            int removed = 0;
+            for (int i = keep; i < list.size(); i++) {
+                if (list.get(i).delete()) {
+                    removed++;
+                }
+            }
+            return removed;
+        }
+
+        /**
+         * 数据体积统计：照片目录、数据库、自动备份。
+         * files 给出每个照片文件的字节数，页面用于算平均体积与展示。
+         *
+         * @return JSON；异常时返回空串，页面退回内存估算
+         */
+        @JavascriptInterface
+        public String storageUsage() {
+            try {
+                JSONObject root = new JSONObject();
+                JSONObject files = new JSONObject();
+                long photos = 0L;
+                int photoCount = 0;
+                File[] fs = getPhotosDir().listFiles();
+                if (fs != null) {
+                    for (File f : fs) {
+                        if (!f.isFile()) {
+                            continue;
+                        }
+                        photos += f.length();
+                        files.put(f.getName(), f.length());
+                        /* 只数原图（_d.jpg）：缩略图计入占用，但不单独算一张照片 */
+                        if (f.getName().endsWith("_d.jpg")) {
+                            photoCount++;
+                        }
+                    }
+                }
+                long backups = 0L;
+                int backupCount = 0;
+                for (File f : listBackupFiles()) {
+                    backups += f.length();
+                    backupCount++;
+                }
+                root.put("photoCount", photoCount);
+                root.put("photosBytes", photos);
+                root.put("files", files);
+                root.put("dbBytes", getDatabasePath(DB_NAME).length());
+                root.put("backupCount", backupCount);
+                root.put("backupBytes", backups);
+                return root.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /**
+         * 写一份自动备份（轻量 JSON，不含照片），并轮转保留最近 4 份。
+         *
+         * @param json 页面序列化好的备份内容
+         * @return {"ok":true,"name":"auto-xxxx.json","size":n,"removed":n}；失败返回空串
+         */
+        @JavascriptInterface
+        public String autoBackup(String json) {
+            if (json == null || json.isEmpty()) {
+                return "";
+            }
+            FileOutputStream out = null;
+            try {
+                String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
+                        .format(new java.util.Date());
+                String name = "auto-" + stamp + ".json";
+                File f = new File(getBackupsDir(), name);
+                out = new FileOutputStream(f);
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("name", name);
+                o.put("size", f.length());
+                o.put("removed", pruneBackups(4));
+                return o.toString();
+            } catch (Exception e) {
+                return "";
+            } finally {
+                try { if (out != null) out.close(); } catch (IOException ignored) { }
+            }
+        }
+
+        /**
+         * 列出自动备份（新到旧）。
+         *
+         * @return {"items":[{"name","size","time"}]}；异常返回空串
+         */
+        @JavascriptInterface
+        public String listBackups() {
+            try {
+                JSONArray arr = new JSONArray();
+                for (File f : listBackupFiles()) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", f.getName());
+                    o.put("size", f.length());
+                    o.put("time", f.lastModified());
+                    arr.put(o);
+                }
+                JSONObject root = new JSONObject();
+                root.put("items", arr);
+                return root.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /**
+         * 读取一份自动备份的文本内容。
+         *
+         * @param name 备份文件名，只接受纯文件名且必须以 .json 结尾
+         * @return 文件内容；非法参数或文件缺失返回空串
+         */
+        @JavascriptInterface
+        public String readBackup(String name) {
+            if (!isPlainName(name) || !name.endsWith(".json")) {
+                return "";
+            }
+            File f = new File(getBackupsDir(), name);
+            if (!f.exists()) {
+                return "";
+            }
+            FileInputStream in = null;
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try {
+                in = new FileInputStream(f);
+                byte[] chunk = new byte[8192];
+                int n;
+                while ((n = in.read(chunk)) > 0) {
+                    buf.write(chunk, 0, n);
+                }
+                return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                return "";
+            } finally {
+                try { if (in != null) in.close(); } catch (IOException ignored) { }
             }
         }
 
