@@ -60,6 +60,7 @@ import org.json.JSONObject;
  *    新增 savePhoto() 让页面在添加照片时单张落盘。save(json) 不再反复搬运照片 base64。
  * 8. v1.7.5：新增 storageUsage() 统计照片 / 数据库 / 自动备份体积；autoBackup() 在私有
  *    backups 目录写每周轻量快照（只留最近 4 份），listBackups() / readBackup() 供设置页恢复。
+ * 9. v1.7.6：misc 新增 examTpl 键（检查项自定义模板，页面传数组、原生包一层 {"list":[...]}）。
  */
 public class MainActivity extends Activity {
 
@@ -1380,6 +1381,9 @@ public class MainActivity extends Activity {
             root.put("followUps", readMisc(db, "followUps"));
             /* v1.5.1：备份新鲜度，记录最后一次导出时间戳 */
             root.put("backupMeta", readMisc(db, "backupMeta"));
+            /* v1.7.6：检查项自定义模板。页面侧是数组，misc 只存对象，所以包一层 list */
+            JSONArray tplList = readMisc(db, "examTpl").optJSONArray("list");
+            root.put("examTpl", tplList == null ? new JSONArray() : tplList);
 
             /* 高频流水：按日期、分钟、创建时间排序，页面按数组直接使用 */
             JSONArray logs = new JSONArray();
@@ -1461,6 +1465,11 @@ public class MainActivity extends Activity {
                 writeMisc(db, "deliveryBag", root.optJSONObject("deliveryBag"));
                 writeMisc(db, "followUps", root.optJSONObject("followUps"));
                 writeMisc(db, "backupMeta", root.optJSONObject("backupMeta"));
+                /* v1.7.6：检查项模板，与 readAll 对应的 list 包装 */
+                JSONObject tplWrap = new JSONObject();
+                JSONArray tplArr = root.optJSONArray("examTpl");
+                tplWrap.put("list", tplArr == null ? new JSONArray() : tplArr);
+                writeMisc(db, "examTpl", tplWrap);
 
                 JSONArray labs = root.optJSONArray("labs");
                 if (labs != null) {
