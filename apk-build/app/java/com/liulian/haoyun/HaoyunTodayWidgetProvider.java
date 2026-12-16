@@ -39,7 +39,7 @@ public class HaoyunTodayWidgetProvider extends AppWidgetProvider {
             rv.setTextViewText(R.id.wdSuppLabel, "未设置补剂清单");
         } else if (d.suppDone >= d.suppTotal) {
             rv.setTextViewText(R.id.wdSuppNum, d.suppDone + "/" + d.suppTotal);
-            rv.setTextViewText(R.id.wdSuppLabel, "补剂已全部打卡");
+            rv.setTextViewText(R.id.wdSuppLabel, "补剂打卡");
         } else {
             rv.setTextViewText(R.id.wdSuppNum, d.suppDone + "/" + d.suppTotal);
             rv.setTextViewText(R.id.wdSuppLabel, "补剂打卡");
