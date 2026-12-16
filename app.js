@@ -6001,10 +6001,34 @@ function openLabForm(lab, presetDate){
 /* ==================================================================
    10.5 表单：体重记录
    ================================================================== */
+
+/**
+ * 推荐增重提示的内层文案。
+ * 参考日期取「本次要记录的那一天」，而不是最近一条体重记录的日期：
+ * 旧实现用 weightStats().age（= 最新记录当天的孕周）配「按当前孕周」的措辞，
+ * 最新记录是两三周前时，就会和首页的当前孕周对不上。
+ * @param {string} dateStr 记录日期 YYYY-MM-DD；传空按今天算
+ * @returns {string} 提示段落的内层 HTML（外层 <p class="hint" id="wHint"> 由表单提供）
+ */
+function weightGainHintHtml(dateStr){
+  var day = dateStr || todayStr();
+  var g = gestAge(day);
+  var pre = num(state.profile.preWeight);
+  var rec = g ? recommendGain(g.w + g.d / 7) : null;
+
+  if(rec){
+    return '按 ' + fmtCN(day) + '（' + esc(fmtWeek(g)) + '）的推荐，累计增重 '
+         + rec.lo.toFixed(1) + '–' + rec.hi.toFixed(1) + ' kg'
+         + (pre ? '；对应体重 ' + (pre + rec.lo).toFixed(1) + '–' + (pre + rec.hi).toFixed(1) + ' kg' : '')
+         + '。';
+  }
+  return '建议每周固定时间称重（早晨空腹、排便后、穿相近衣物），曲线更有参考价值。'
+       + '填写末次月经、身高与孕前体重后，可显示个性化增重推荐区间。';
+}
+
 function openWeightForm(w, presetDate){
   var isEdit = !!w;
   var d = w || { date: presetDate || todayStr(), kg:'', note:'' };
-  var st = weightStats();
 
   /* 新建时上次体重只进 placeholder 与提示，不预填数值 */
   var last = isEdit ? null : lastWeight();
@@ -6017,15 +6041,7 @@ function openWeightForm(w, presetDate){
     ? '<button type="button" class="btn btn-ghost btn-mini" data-act="weight-fill-last" style="margin-bottom:12px">沿用上次数值</button>'
     : '';
 
-  var hint = '';
-  if(st && st.rec){
-    hint = '<p class="hint">按当前孕周 ' + st.age.w + ' 周，推荐累计增重 '
-         + st.rec.lo.toFixed(1) + '–' + st.rec.hi.toFixed(1) + ' kg；'
-         + '对应体重 ' + (st.pre + st.rec.lo).toFixed(1) + '–' + (st.pre + st.rec.hi).toFixed(1) + ' kg。</p>';
-  }else{
-    hint = '<p class="hint">建议每周固定时间称重（早晨空腹、排便后、穿相近衣物），曲线更有参考价值。'
-         + '填写身高与孕前体重后，可显示个性化增重推荐区间。</p>';
-  }
+  var hint = '<p class="hint" id="wHint">' + weightGainHintHtml(d.date) + '</p>';
 
   var body = ''
     + lastHint
@@ -7758,7 +7774,14 @@ var ACTS = {
     if(!tgt) return;
     var inp = document.getElementById(tgt);
     if(!inp) return;
-    openDatePicker(inp.value, function(v){ inp.value = v; });
+    openDatePicker(inp.value, function(v){
+      inp.value = v;
+      /* 体重表单的推荐增重区间跟着所选日期走，改日期后立即刷新 */
+      if(tgt === 'wDate'){
+        var hint = document.getElementById('wHint');
+        if(hint) hint.innerHTML = weightGainHintHtml(v);
+      }
+    });
   },
 
   /* ---- 日期选择器内部（日历式） ---- */
