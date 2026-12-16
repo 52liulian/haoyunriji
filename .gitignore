@@ -48,6 +48,8 @@ apk-build/obj/
 
 preview/
 docs/   
+# 真机验证截图（本地留证，不入库）
+.screenshots/
 # APK v4 签名附属文件
 *.idsig
 

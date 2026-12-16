@@ -19,9 +19,9 @@
 - **打开就知道到哪一步**：按末次月经自动算孕周、预产期与孕期进度，并推算下一项产检
 - **变化一眼可比**：HCG / 孕酮双 Y 轴趋势，体重曲线叠加推荐增重区间，这次和上次差多少直接看
 - **记录能带走**：13 类产检模板、报告照片、费用、身体感受、待产清单，都能导出 JSON 备份，换机不丢
-- **离线也能用**：整个应用是三个本地静态文件——`index.html`（骨架）+ `app.css`（样式）+ `app.js`（逻辑），原生 JavaScript、无框架、无网络请求，浏览器直接打开，也可打包成 Android APK 离线使用
+- **离线也能用**：整个应用是一棵本地静态目录——`index.html` 骨架 + `css/style.css` 样式 + `js/app.js` 公共层 + `js/pregnancy.js` 孕期页逻辑 + `data/data.js` 离线数据，原生 JavaScript、无第三方库、无网络请求，浏览器直接打开，也可打包成 Android APK 离线使用
 
-> **当前状态**：v1.7.7 为当前版本，孕期记录功能已完整；桌面组件提供孕周（4×2）、精简孕周（4×1）、今日打卡（2×2）三种尺寸；产检页可一键生成产检小结长图与批量归档照片，指标页可看关键指标跨次趋势、产检可记下次复查，待产页可导出入院待产一页纸、时间线可导出孕早 / 中 / 晚阶段回顾长图；设置页可看真实体积占用、每周自动备份 4 份并一键恢复，另有三步换机引导；录入侧支持带出上次值、检查项模板、再记一条。二期（孩子出生后 0–6 个月）暂缓，仅做必要修复与兼容维护。
+> **当前状态**：v1.8.0 为当前版本，页面已拆成 `index.html` + `css/` + `js/` + `data/` 的静态目录，孕期记录功能已完整；桌面组件提供孕周（4×2）、精简孕周（4×1）、今日打卡（2×2）三种尺寸；产检页可一键生成产检小结长图与批量归档照片，指标页可看关键指标跨次趋势、产检可记下次复查，待产页可导出入院待产一页纸、时间线可导出孕早 / 中 / 晚阶段回顾长图；设置页可看真实体积占用、每周自动备份 4 份并一键恢复，另有三步换机引导；录入侧支持带出上次值、检查项模板、再记一条。二期（孩子出生后 0–6 个月）暂缓，仅做必要修复与兼容维护。
 
 ## 为什么做这个软件
 
@@ -294,7 +294,18 @@
 
 ## 本地运行
 
-直接用浏览器打开 `index.html` 即可，无需安装依赖或启动服务（`app.css`、`app.js` 需与它同目录）。
+直接用浏览器打开 `index.html` 即可，无需安装依赖或启动服务。页面是一棵静态目录，五个文件缺一个都会白屏：
+
+```
+haoyunriji/
+├── index.html        文档骨架，引用样式与脚本
+├── css/style.css     样式
+├── js/app.js         公共层：工具、本地存储、弹层、图表、照片、导入导出
+├── js/pregnancy.js   孕期页逻辑：各 Tab 视图、表单、事件映射、启动
+└── data/data.js      离线数据：检查项模板、孕期周数据、地区与出生办理文案
+```
+
+`src/` 是唯一编辑入口（按功能切成 35 个分片），`build.py` 把分片组装成上面这棵树：`python build.py` 生成、`python build.py --check` 逐文件校验、`python build.py --single` 额外产出单文件 `index-single.html` 作回退。脚本用经典 `<script src>`（不是 ES module），`file://` 直接打开也能加载。
 
 也可以起一个静态服务器（便于手机同局域网访问）：
 
@@ -307,16 +318,16 @@ python -m http.server 8000
 
 ## Android APK 构建
 
-APK 采用「WebView 壳 + 本地静态页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/index.html` 是从根目录复制的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
+APK 采用「WebView 壳 + 本地静态页面」方案，未使用 Gradle / Capacitor，构建依赖本地 SDK 手动完成。仓库收录 `apk-build/app/` 下的 Android 源码（`AndroidManifest.xml`、`java/`、`res/`）；`assets/` 是整棵页面树（`index.html` + `css/` + `data/` + `js/`）的构建副本、不入库，`apk-build/sdk/` 与签名用的 `release.keystore` 也不入库，需本地自备。
 
 - 包名：`com.liulian.haoyun`
-- 当前版本：`versionCode 21` / `versionName 1.7.7`（成品为根目录 `haoyun-v1.7.7.apk`）
+- 当前版本：`versionCode 22` / `versionName 1.8.0`（成品为根目录 `haoyun-v1.8.0.apk`）
 - `minSdkVersion 24`（Android 7.0）、`targetSdkVersion 34`
 - 应用无网络权限；启动时集中申请四项运行期权限：相册（`READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`）、存储写入（Android 9 及以下 `WRITE_EXTERNAL_STORAGE`）、拨号（`CALL_PHONE`）、通知（`POST_NOTIFICATIONS`，为后续提醒预留）。小米等国产 ROM 对侧载应用默认不授权，需在弹窗中允许；文件保存/选择通过 SAF 完成
 
 构建流程：
 
-1. 把根目录 `index.html` / `app.css` / `app.js` 复制到 `apk-build/app/assets/`，逐个核对 SHA-256 一致
+1. `python build.py --sync-apk` 把整棵页面树（`index.html` + `css/` + `data/` + `js/`）同步到 `apk-build/app/assets/`，再逐个核对 SHA-256 一致
 2. 用 `aapt2 compile` / `aapt2 link` 编译并链接资源，生成未签名 APK 与 `R.java`
 3. `javac` 编译 `MainActivity.java`（注意：直接 javac 编译不支持 lambda，需用匿名内部类），再经 `d8` 生成 `classes.dex` 并放入 APK
 4. `zipalign` 对齐后，用 `apksigner` + `apk-build/release.keystore` 签名
@@ -380,8 +391,9 @@ APK 采用「WebView 壳 + 本地静态页面」方案，未使用 Gradle / Capa
 | v1.7.6 | 2026-12-15 | 录入效率四项：① **带出上次值**——新建产检带入最近一次医院 / 费用类型与上次同类型的指标项名和单位，血值 / 体重的上次值只进 placeholder，绝不预填数值；② **检查项模板**——新增 misc 键 `examTpl`，可套用标准模板 / 上次同类 / 自定义，也可把当前指标存为模板，套用只换项目名与单位、已填数值按项目名保留，随备份导入导出；③ **批量归档**——产检页一次选最多 9 张照片，逐张改日期与类型后一键生成记录；④ **再记一条 / 沿用上次数值**——产检详情整条复制为今天的新记录（不带照片与复查），血值 / 体重一键填入上次值并提示核对。新增分片 `src/68-form-efficiency.js` 与 13 个 `ACTS` 动作；原生只在 `readAll` / `writeAll` 各加一个 misc 键，不改表、不加权限。同步做了一轮按钮样式统一：`.link` 提升为全局文字按钮类，表单里「模板」改用与「清除」一致的描边胶囊，避免出现浏览器原生方框按钮；「具体指标」标题行改用 `.field-head`，补回标签字号与 10px 下边距。**架构调整**：页面不再要求单文件，CSS 与 JS 抽成 `app.css` / `app.js` 两个静态文件由 `index.html` 引用（经典 `<script src>`，`file://` 与 `http://` 都能加载），`build.py` 改为生成这三个文件并逐文件 `--check`，`--single` 保留单文件回退通道；真机 a0f531ae 覆盖安装 19 → 20 验证 7 项全通过（含模板重启后仍在、logcat 无崩溃） |
 
 | v1.7.7 | 2026-12-16 | 体重表单孕周提示修复：增重建议文案原来固定按「最新一条体重记录」的孕周算，补记前几天或隔几周没记时，提示里的孕周与首页当前孕周对不上；现改为取**表单里所选的那一天**算孕周，改日期后提示同步刷新。只改页面表单逻辑与文案取值，不改表结构、不动原生层、不加权限 |
+| v1.8.0 | 2026-12-16 | 目录化拆分：页面从一个 338 KB 的 `app.js` 拆成静态目录——`css/style.css`（样式）、`js/app.js`（公共层：工具 / 存储 / 弹层 / 图表 / 照片 / 导入导出）、`js/pregnancy.js`（孕期页视图、表单、事件、启动）、`data/data.js`（离线数据），`index.html` 只留骨架与四个相对路径引用；脚本仍是经典 `<script src>`，`file://` 与 `http://` 都能加载。外层 IIFE 去掉，改为各产物自带 `'use strict';`，执行顺序不变。`build.py` 改为按映射表组装目录树（分片漏项直接报错），`--check` 逐文件校验、`--sync-apk` 整树同步进 APK assets 并清掉旧产物，打包脚本第 0 步改为调用它。不改表结构、不动原生逻辑、不加权限；真机 a0f531ae 覆盖安装 21 → 22 验证：首页 / 指标图表 / 产检页与新增表单 / 快速记录六入口全部正常，冷启动数据保留，`logcat` 无 `ERR_FILE_NOT_FOUND`、无 FATAL |
 
-> **版本状态**：v1.7.7 为当前版本，孕期记录功能与桌面组件已完整，产检小结长图、关键指标趋势、下次复查、入院待产一页纸与孕期阶段回顾均已上线。二期（孩子出生后 0–6 个月）暂缓，方向留档见上文「暂缓的后续方向」，暂缓期间只做必要修复与兼容维护。
+> **版本状态**：v1.8.0 为当前版本，孕期记录功能与桌面组件已完整，产检小结长图、关键指标趋势、下次复查、入院待产一页纸与孕期阶段回顾均已上线。二期（孩子出生后 0–6 个月）暂缓，方向留档见上文「暂缓的后续方向」，暂缓期间只做必要修复与兼容维护。
 
 各版本安装包与版本特点见 [Releases](https://github.com/52liulian/haoyunriji/releases)：从 v1.0.0 起逐版归档，每个 Release 说明里写了该版的新增、修复与安装要求。
 
