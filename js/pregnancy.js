@@ -1913,12 +1913,12 @@ function viewSettings(){
        +   '</p>'
        + '</div>';
 
-  /* --- 宝贝档案（二期）：孕 28 周起就显示，便于提前建档；已填过出生日期的始终保留入口 ---
-     数据与宝贝页共用同一份 state，页面在 baby.html --- */
+  /* --- 宝贝档案（二期）：孕 37 周起才显示，避免宝宝没出生就把孕期切成已出生；
+     已填过出生日期的始终保留入口。数据与宝贝页共用同一份 state，页面在 baby.html --- */
   var babyBirth = (state.baby && state.baby.birthDate) || '';
   var babyNick = (state.baby && state.baby.nickname) || '';
   var babyCount = (state.baby && state.baby.records) ? state.baby.records.length : 0;
-  var showBabyProfile = !!(g && g.w >= 28) || !!babyBirth;
+  var showBabyProfile = !!(g && g.w >= 37) || !!babyBirth;
 
   if(showBabyProfile){
     html += '<div class="sec-title" style="align-items:center"><h3>宝贝档案</h3></div>';
@@ -1934,7 +1934,7 @@ function viewSettings(){
          +   '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="goto-baby">'
          +     '进入出生后记录</button>'
          +   '<p class="placeholder-note" style="margin-top:10px">'
-         +     '孕 28 周起这里就会出现；昵称选填、出生日期必填，两页都能改；'
+         +     '孕 37 周起这里才会出现，用来记宝宝出生后的信息；昵称选填、出生日期必填，两页都能改；'
          +     '出生后记录（喂养、睡眠、大小便、黄疸、身长体重、疫苗）在单独的页面，与孕期数据共用同一份备份。</p>'
          + '</div>';
   }
@@ -6087,24 +6087,38 @@ var ACTS = {
              +     '<input class="input pick-field" id="pbBirthDate" readonly placeholder="点击选择日期"'
              +       ' value="' + esc(cur) + '" data-act="pick-date" data-target="pbBirthDate"></div>'
              +   '<p class="hint" style="margin-top:2px">出生日期必填，用来算日龄与月龄；'
-             +     '昵称已按孕期昵称自动带出，可不填或自行修改。</p>';
+             +     '昵称已按孕期昵称自动带出，可不填或自行修改。'
+             +     '<b>宝宝还没出生请先不要填</b>：保存即视为已出生，孕期会转为只读。</p>';
 
     openSheet('宝贝档案', body,
       '<button class="btn btn-primary btn-block" data-act="save-baby-profile">保存</button>');
   },
-  /* 保存孕期页的宝贝档案表单：日期为空或晚于今天都不放行 */
+  /* 保存孕期页的宝贝档案表单：日期为空或晚于今天都不放行；
+     首次填写等于把孕期切成「已出生」，先让用户二次确认 */
   'save-baby-profile': function(){
     var v = $('#pbBirthDate').value;
     if(!v){ toast('请选择出生日期'); return; }
     if(v > todayStr()){ toast('出生日期不能晚于今天'); return; }
+    var nick = ($('#pbNickname').value || '').trim().slice(0, 10);
 
-    if(!state.baby) state.baby = normalizeBaby(null);
-    state.baby.nickname = ($('#pbNickname').value || '').trim().slice(0, 10);
-    state.baby.birthDate = v;
-    saveState();
-    closeSheet();
-    render();
-    toast('已保存宝贝档案');
+    var commit = function(){
+      if(!state.baby) state.baby = normalizeBaby(null);
+      state.baby.nickname = nick;
+      state.baby.birthDate = v;
+      saveState();
+      closeSheet();
+      render();
+      toast('已保存宝贝档案');
+    };
+
+    if(!babyIsBorn()){
+      confirmSheet('确认宝宝已出生',
+        '保存后孕期会切换为「宝宝已出生」：孕期数据冻结、不能再新增孕期记录，首页也会变成已出生状态。'
+        + '只有宝宝真的出生后再填。',
+        '确认已出生', commit);
+      return;
+    }
+    commit();
   },
 
   /* ---- 示例数据 ---- */
