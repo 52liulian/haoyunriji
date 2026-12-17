@@ -179,6 +179,74 @@ function hospitalHasData(){
   return false;
 }
 
+/* ---- 检查项模板：loadState 要用，放公共层，孕期页与宝宝页共用一份 ---- */
+
+/**
+ * 模板归一化：只保留有项目名的指标，最多 20 个模板、每个最多 20 项。
+ *
+ * @param {Array} raw 来自数据库或备份的原始数组
+ * @returns {Array} [{id, name, items:[{n,u}], updated}]
+ */
+function normalizeExamTemplates(raw){
+  var out = [];
+  if(!Array.isArray(raw)) return out;
+  raw.forEach(function(t){
+    if(!t || out.length >= 20) return;
+    var name = String(t.name == null ? '' : t.name).trim();
+    if(!name) return;
+    var items = [];
+    (Array.isArray(t.items) ? t.items : []).forEach(function(i){
+      var n = String((i && i.n) || '').trim();
+      if(!n || items.length >= 20) return;
+      items.push({ n: n, u: String((i && i.u) || '').trim() });
+    });
+    if(!items.length) return;
+    out.push({ id: t.id || uid(), name: name, items: items, updated: +t.updated || 0 });
+  });
+  return out;
+}
+
+/* ---- 孩子出生后记录（二期）：单宝宝，出生日期 + 六类流水 ---- */
+/* 六类记录的 kind 白名单，与 baby_records.kind 一致 */
+var BABY_KIND_WHITELIST = ['feed', 'sleep', 'diaper', 'jaundice', 'growth', 'vaccine'];
+
+/**
+ * 出生后记录归一化。
+ * 结构：{ birthDate:'YYYY-MM-DD', records:[{id, kind, date, time, payload, created}] }
+ * 只保留合法 kind、合法日期与对象型 payload，脏数据直接丢弃，不抛错。
+ *
+ * @param {Object|null} raw 来自数据库或备份的原始对象
+ * @returns {Object} 可直接使用的宝宝状态
+ */
+function normalizeBaby(raw){
+  var out = { nickname: '', birthDate: '', records: [] };
+  if(!raw || typeof raw !== 'object') return out;
+
+  /* 昵称只存用户填的那几个字，最长 10 字，去掉首尾空白 */
+  out.nickname = String(raw.nickname == null ? '' : raw.nickname).trim().slice(0, 10);
+
+  var b = String(raw.birthDate || '');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(b)) out.birthDate = b;
+
+  if(Array.isArray(raw.records)){
+    raw.records.forEach(function(r){
+      if(!r || BABY_KIND_WHITELIST.indexOf(r.kind) < 0) return;
+      var date = String(r.date || '');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      var time = String(r.time || '');
+      out.records.push({
+        id: r.id || uid(),
+        kind: r.kind,
+        date: date,
+        time: /^\d{2}:\d{2}$/.test(time) ? time : '',
+        payload: (r.payload && typeof r.payload === 'object') ? r.payload : {},
+        created: +r.created || Date.now()
+      });
+    });
+  }
+  return out;
+}
+
 /* ---- 待产包：分类固定，清单 = 预设 + 自定义 ---- */
 var BAG_CATS = [
   { k: 'doc',   name: '证件资料' },
@@ -217,30 +285,255 @@ var BAG_PRESETS = [
   { id: 'bag-other-4', cat: 'other', name: '陪护用品' }
 ];
 
+/* ---- 徽章样式：与 .badge 的类名一一对应，两个清单共用 ---- */
+var BADGE_TONES = [
+  { v: 'mute', label: '其他' },
+  { v: 'now',  label: '流程' },
+  { v: 'ok',   label: '完成' },
+  { v: 'warn', label: '注意' },
+  { v: 'bad',  label: '紧急' }
+];
+var BADGE_KEYS = ['ok', 'warn', 'bad', 'now', 'mute'];
+
+/**
+ * 单个徽章归一化：允许字符串或 {text, tone}，文案为空视为没有徽章。
+ *
+ * @param {Object|string|null} v 原始徽章
+ * @returns {Object|null} { text, tone }；无效返回 null
+ */
+function normBadgeOne(v){
+  if(!v) return null;
+  var text = '', tone = 'mute';
+  if(typeof v === 'object'){
+    text = String(v.text == null ? '' : v.text).trim().slice(0, 6);
+    if(BADGE_KEYS.indexOf(v.tone) >= 0) tone = v.tone;
+  }else{
+    text = String(v).trim().slice(0, 6);
+  }
+  if(!text) return null;
+  return { text: text, tone: tone };
+}
+
+/**
+ * 「条目 id → 徽章」映射归一化，空徽章直接丢弃。
+ *
+ * @param {Object|null} raw 原始映射
+ * @returns {Object} { 条目 id: { text, tone } }
+ */
+function normBadges(raw){
+  var out = {};
+  if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(k){
+    var b = normBadgeOne(raw[k]);
+    if(k && b) out[k] = b;
+  });
+  return out;
+}
+
+/**
+ * 顺序数组归一化：去空、去重，保留原有先后。
+ *
+ * @param {Array<string>|null} arr 待清理的顺序数组
+ * @returns {Array<string>} 去重后的键列表
+ */
+function normOrder(arr){
+  var out = [];
+  if(!Array.isArray(arr)) return out;
+  arr.forEach(function(v){
+    var k = String(v == null ? '' : v);
+    if(k && out.indexOf(k) < 0) out.push(k);
+  });
+  return out;
+}
+
+/**
+ * 「键 → 新名称」映射归一化：去空值、按上限截断。
+ *
+ * @param {Object|null} raw 原始映射
+ * @param {number} max 名称最大长度
+ * @returns {Object} 清理后的映射
+ */
+function normNames(raw, max){
+  var out = {};
+  if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(k){
+    var v = String(raw[k] == null ? '' : raw[k]).trim().slice(0, max);
+    if(k && v) out[k] = v;
+  });
+  return out;
+}
+
+/**
+ * 「键 → true」标记映射归一化，用于记录已删除的内置项。
+ *
+ * @param {Object|null} raw 原始映射
+ * @returns {Object} 只保留值为真的键
+ */
+function normFlags(raw){
+  var out = {};
+  if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(k){ if(k && raw[k]) out[k] = true; });
+  return out;
+}
+
+/**
+ * 「分组 → 顺序数组」映射归一化，空分组直接丢弃。
+ *
+ * @param {Object|null} raw 原始映射
+ * @returns {Object} 每个分组一组去重后的键
+ */
+function normOrderMap(raw){
+  var out = {};
+  if(!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach(function(g){
+    var list = normOrder(raw[g]);
+    if(list.length) out[g] = list;
+  });
+  return out;
+}
+
 /**
  * 待产包状态归一化。
- * 结构：{ checked: { 条目 id: true }, custom: [{id, name, cat}] }
+ * 结构：{
+ *   checked: { 条目 id: true },             勾选状态
+ *   custom:  [{id, name, cat}],             自建条目（cat 为分类键）
+ *   cats:    [{k, name}],                   自建分类
+ *   catOrder: [分类键...],                  分类顺序（内置与自建混排）
+ *   itemOrder: { 分类键: [条目 id...] },    每个分类下的条目顺序
+ *   catNames:  { 分类键: 新名 },            内置分类改名覆盖
+ *   itemNames: { 条目 id: 新名 },           内置条目改名覆盖
+ *   itemDetails: { 条目 id: 内容 },         内置条目内容覆盖
+ *   itemBadges:  { 条目 id: {text,tone} },  内置条目徽章覆盖
+ *   hiddenCats/hiddenItems: { 键: true }    内置分类 / 条目被删除后隐藏
+ * }
+ * 自建条目还带 content（内容）与 badge（{text,tone}）。
  * 预设条目 id 固定，自定义条目跟分类一起存，便于换机后完整恢复。
  *
  * @param {Object|null} raw 来自数据库或备份的原始对象
  * @returns {Object} 可直接使用的待产包状态
  */
 function normalizeDeliveryBag(raw){
-  var out = { checked: {}, custom: [] };
-  if(raw && raw.checked && typeof raw.checked === 'object'){
+  var out = {
+    checked: {}, custom: [], cats: [],
+    catOrder: [], itemOrder: {}, catNames: {}, itemNames: {},
+    itemDetails: {}, itemBadges: {},
+    hiddenCats: {}, hiddenItems: {}
+  };
+  if(!raw || typeof raw !== 'object') return out;
+
+  if(raw.checked && typeof raw.checked === 'object'){
     Object.keys(raw.checked).forEach(function(id){
       if(raw.checked[id]) out.checked[id] = true;
     });
   }
-  if(raw && Array.isArray(raw.custom)){
-    raw.custom.forEach(function(it){
-      if(!it) return;
-      var name = String(it.name == null ? '' : it.name).trim();
-      if(!name) return;
-      var cat = ['doc', 'mom', 'baby', 'other'].indexOf(it.cat) >= 0 ? it.cat : 'other';
-      out.custom.push({ id: it.id || uid(), name: name, cat: cat });
+
+  /* 自建分类：键统一以 bag-cat- 开头，名称不与内置 / 已有分类重复 */
+  var nameUsed = {};
+  BAG_CATS.forEach(function(c){ nameUsed[c.name] = true; });
+  if(Array.isArray(raw.cats)){
+    raw.cats.forEach(function(c){
+      if(!c) return;
+      var name = String(c.name == null ? '' : c.name).trim().slice(0, 12);
+      if(!name || nameUsed[name]) return;
+      var k = String(c.k == null ? '' : c.k).trim();
+      if(k.indexOf('bag-cat-') !== 0) k = 'bag-cat-' + uid();
+      nameUsed[name] = true;
+      out.cats.push({ k: k, name: name });
     });
   }
+
+  var catKeys = {};
+  BAG_CATS.forEach(function(c){ catKeys[c.k] = true; });
+  out.cats.forEach(function(c){ catKeys[c.k] = true; });
+
+  /* 自建条目：分类键必须存在，失效时落到「其他杂物」 */
+  if(Array.isArray(raw.custom)){
+    raw.custom.forEach(function(it){
+      if(!it) return;
+      var name = String(it.name == null ? '' : it.name).trim().slice(0, 20);
+      if(!name) return;
+      var cat = String(it.cat == null ? '' : it.cat);
+      if(!catKeys[cat]) cat = 'other';
+      out.custom.push({
+        id: it.id || ('bag-custom-' + uid()),
+        name: name,
+        cat: cat,
+        content: String(it.content == null ? '' : it.content).trim().slice(0, 80),
+        badge: normBadgeOne(it.badge)
+      });
+    });
+  }
+
+  out.catOrder = normOrder(raw.catOrder).filter(function(k){ return !!catKeys[k]; });
+  out.itemOrder = normOrderMap(raw.itemOrder);
+  Object.keys(out.itemOrder).forEach(function(k){
+    if(!catKeys[k]) delete out.itemOrder[k];
+  });
+  out.catNames = normNames(raw.catNames, 12);
+  out.itemNames = normNames(raw.itemNames, 20);
+  out.itemDetails = normNames(raw.itemDetails, 80);
+  out.itemBadges = normBadges(raw.itemBadges);
+  out.hiddenCats = normFlags(raw.hiddenCats);
+  out.hiddenItems = normFlags(raw.hiddenItems);
+  return out;
+}
+
+/**
+ * 爸爸清单自定义内容归一化。
+ * 结构：{
+ *   stages: [分类名...],                 自建分类（分类键即名称）
+ *   items:  [{id, title, stage}],         自建项目
+ *   stageOrder: [分类键...],              分类顺序（内置与自建混排）
+ *   itemOrder:  { 分类键: [项目 id...] }, 每个分类下的项目顺序
+ *   stageNames: { 分类键: 新名 },         内置分类改名覆盖
+ *   itemNames:  { 项目 id: 新标题 },      内置项目改名覆盖
+ *   itemDetails: { 项目 id: 内容 },       内置项目内容覆盖
+ *   itemBadges:  { 项目 id: {text,tone} }, 内置项目徽章覆盖
+ *   hiddenStages / hiddenItems: { 键: true }  内置分类 / 项目被删除后隐藏
+ * }
+ * 自建项目还带 detail（内容）与 badge（{text,tone}）。
+ * 分类名与项目标题都去掉首尾空白并限长，同名分类只留一个。
+ *
+ * @param {Object|null} raw 来自数据库或备份的原始对象
+ * @returns {Object} 可直接使用的自定义状态
+ */
+function normalizeDadExtra(raw){
+  var out = {
+    stages: [], items: [],
+    stageOrder: [], itemOrder: {}, stageNames: {}, itemNames: {},
+    itemDetails: {}, itemBadges: {},
+    hiddenStages: {}, hiddenItems: {}
+  };
+  if(!raw || typeof raw !== 'object') return out;
+  if(Array.isArray(raw.stages)){
+    raw.stages.forEach(function(s){
+      var name = String(s == null ? '' : s).trim().slice(0, 12);
+      if(name && out.stages.indexOf(name) < 0) out.stages.push(name);
+    });
+  }
+  if(Array.isArray(raw.items)){
+    raw.items.forEach(function(it){
+      if(!it) return;
+      var title = String(it.title == null ? '' : it.title).trim().slice(0, 40);
+      if(!title) return;
+      var stage = String(it.stage == null ? '' : it.stage).trim().slice(0, 12) || '自定义';
+      out.items.push({
+        id: it.id || ('dad-custom-' + uid()),
+        title: title,
+        stage: stage,
+        detail: String(it.detail == null ? '' : it.detail).trim().slice(0, 80),
+        badge: normBadgeOne(it.badge)
+      });
+    });
+  }
+  out.stageOrder = normOrder(raw.stageOrder);
+  out.itemOrder = normOrderMap(raw.itemOrder);
+  out.stageNames = normNames(raw.stageNames, 12);
+  out.itemNames = normNames(raw.itemNames, 40);
+  out.itemDetails = normNames(raw.itemDetails, 80);
+  out.itemBadges = normBadges(raw.itemBadges);
+  out.hiddenStages = normFlags(raw.hiddenStages);
+  out.hiddenItems = normFlags(raw.hiddenItems);
   return out;
 }
 
@@ -272,12 +565,16 @@ function loadState(){
     weights: [],
     dadTasks: {},
     birthGuide: {},
+    /* 爸爸清单自定义内容：自建分类 + 自建项目，结构见 normalizeDadExtra */
+    dadExtra: normalizeDadExtra(null),
     /* 补剂打卡、医院信息卡、待产包：低频状态，随整份 state 一起落库 */
     supplements: normalizeSupplements(null),
     hospitalCard: normalizeHospitalCard(null),
     deliveryBag: normalizeDeliveryBag(null),
     /* 产检「下次复查」：按产检 id 存的独立映射，不占 exams 表字段 */
     followUps: {},
+    /* 孩子出生后记录（二期）：出生日期 + 六类流水，整份随 state 落库 */
+    baby: normalizeBaby(null),
     /* 检查项自定义模板：低频配置，随整份 state 落库（misc.examTpl） */
     examTpl: [],
     /* 备份新鲜度：手动导出的时间戳 + 每周自动备份的时间戳（只在本机） */
@@ -311,6 +608,8 @@ function loadState(){
         /* 兼容早期没有清单/指南勾选状态的版本 */
         base.dadTasks   = (s.dadTasks && typeof s.dadTasks === 'object') ? s.dadTasks : {};
         base.birthGuide = (s.birthGuide && typeof s.birthGuide === 'object') ? s.birthGuide : {};
+        /* 兼容 v1.9.0 test15 及更早没有「自定义分类 / 项目」的版本 */
+        base.dadExtra   = normalizeDadExtra(s.dadExtra);
         /* 兼容早期没有补剂打卡 / 医院信息卡 / 待产包的版本 */
         base.supplements  = normalizeSupplements(s.supplements);
         base.hospitalCard = normalizeHospitalCard(s.hospitalCard);
@@ -319,6 +618,8 @@ function loadState(){
         base.followUps    = normalizeFollowUps(s.followUps);
         /* 兼容 v1.7.5 及更早没有检查项模板的版本 */
         base.examTpl      = normalizeExamTemplates(s.examTpl);
+        /* 兼容没有出生后记录的版本：缺失时得到空宝宝状态 */
+        base.baby         = normalizeBaby(s.baby);
         /* 备份元信息：手动导出计时 + 自动备份计时（v1.7.5 新增 lastAutoAt / lastTryAt） */
         base.backupMeta = {
           lastExportAt: (s.backupMeta && +s.backupMeta.lastExportAt) || 0,
@@ -332,6 +633,25 @@ function loadState(){
     }
   }catch(e){ /* 读取失败时用空数据 */ }
   return base;
+}
+
+/* 事件流缓存：孕期页把血值 / 产检 / 体重 / 感受合成一条时间线，合成一次很贵，
+   放公共层是因为 saveState 每次都要失效它；宝宝页没有事件流，缓存保持空。 */
+var _evCache = null;
+
+/** 数据变更后清空事件流缓存（saveState 会调用） */
+function invalidateEventsCache(){
+  _evCache = null;
+}
+
+/**
+ * 数据整体变化后重绘当前页。
+ * 孕期页实现 render()，宝宝页实现 babyRender()，公共层只挑存在的那个，
+ * 这样导出 / 导入等公共流程在两个页面都能跑。
+ */
+function refreshView(){
+  if(typeof render === 'function'){ render(); return; }
+  if(typeof babyRender === 'function'){ babyRender(); }
 }
 
 function saveState(){
@@ -486,7 +806,7 @@ function setFontLevel(level){
   fontLevel = (level === 0 || level === 1 || level === 2) ? level : 1;
   try{ localStorage.setItem(FONT_KEY, String(fontLevel)); }catch(e){ /* 隐私模式写入失败不影响本次生效 */ }
   applyFontLevel();
-  render();
+  refreshView();
   toast('字号已切换为「' + FONT_LABELS[fontLevel] + '」');
 }
 
@@ -702,6 +1022,160 @@ function weightStats(){
   }
 
   return { latest: latest, pre: pre, bmi: bmi, gain: gain, rec: rec, flag: flag, age: g };
+}
+
+/* ==================================================================
+   页面界面状态（Tab / 分段 / 筛选 / 搜索词 / 滚动位置）
+   —— 只存本机 localStorage，不进备份；两页各存一份，互不覆盖。
+   ================================================================== */
+var PAGE_STATE_KEY = 'haoyun_page_state_v1';
+var START_PAGE_KEY = 'haoyun_start_page_v1';
+
+/**
+ * 读出全部页面界面状态。
+ *
+ * @returns {Object} {index:{...}, baby:{...}}；无数据或损坏时返回空对象
+ */
+function pageStateAll(){
+  try{
+    var raw = localStorage.getItem(PAGE_STATE_KEY);
+    if(!raw) return {};
+    var o = JSON.parse(raw);
+    return (o && typeof o === 'object') ? o : {};
+  }catch(e){ return {}; }
+}
+
+/**
+ * 读某一页上次的界面状态。
+ *
+ * @param {string} page 'index' | 'baby'
+ * @returns {Object} 该页保存过的键值；没有时返回空对象
+ */
+function loadPageState(page){
+  var all = pageStateAll();
+  var s = all[page];
+  return (s && typeof s === 'object') ? s : {};
+}
+
+/**
+ * 合并写入某一页的界面状态（只覆盖传入的键）。
+ *
+ * @param {string} page 'index' | 'baby'
+ * @param {Object} patch 需要保存的键值
+ * @returns {void}
+ */
+function savePageState(page, patch){
+  if(!patch) return;
+  try{
+    var all = pageStateAll();
+    var cur = (all[page] && typeof all[page] === 'object') ? all[page] : {};
+    for(var k in patch){ cur[k] = patch[k]; }
+    all[page] = cur;
+    localStorage.setItem(PAGE_STATE_KEY, JSON.stringify(all));
+  }catch(e){ /* 存储写满时忽略，界面状态丢失不影响记录 */ }
+}
+
+/**
+ * 绑定滚动位置记录：滚动停止 200ms 后写一次，页面隐藏 / 卸载时再兜底一次。
+ *
+ * @param {string} page 'index' | 'baby'
+ * @param {Function} collect 返回本次要保存的全部键值（含 scrollY）
+ * @returns {void}
+ */
+function bindPageState(page, collect){
+  var timer = null;
+  function flush(){
+    if(timer){ clearTimeout(timer); timer = null; }
+    try{ savePageState(page, collect()); }catch(e){}
+  }
+  window.addEventListener('scroll', function(){
+    if(timer) return;
+    timer = setTimeout(flush, 200);
+  }, { passive: true });
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden') flush();
+  });
+}
+
+/**
+ * 冷启动该进哪一页。
+ * App 内由原生 misc.startPage 决定（MainActivity 直接加载对应 html，不先渲染再跳）；
+ * 浏览器预览环境退回 localStorage。
+ *
+ * @returns {string} 'baby' | 'index'
+ */
+function getStartPage(){
+  try{
+    if(window.AndroidBridge && typeof window.AndroidBridge.startPage === 'function'){
+      var v = window.AndroidBridge.startPage();
+      if(v === 'baby') return 'baby';
+      return 'index';
+    }
+    return localStorage.getItem(START_PAGE_KEY) === 'baby' ? 'baby' : 'index';
+  }catch(e){ return 'index'; }
+}
+
+/**
+ * 记录「下次冷启动进哪一页」，在两页互相切换时调用。
+ *
+ * @param {string} page 'baby' | 'index'
+ * @returns {void}
+ */
+function setStartPage(page){
+  var v = (page === 'baby') ? 'baby' : 'index';
+  try{
+    if(window.AndroidBridge && typeof window.AndroidBridge.setStartPage === 'function'){
+      if(window.AndroidBridge.setStartPage(v)) return;
+    }
+  }catch(e){ /* 老 APK 没有该接口时退回 localStorage */ }
+  try{ localStorage.setItem(START_PAGE_KEY, v); }catch(e){}
+}
+
+/* ==================================================================
+   孕期记录写锁
+   —— 宝贝状态标记为「已出生」（填过出生日期）后，孕期不再新增记录；
+      已有的孕期记录照旧可查看、编辑、删除。
+   ================================================================== */
+var PREG_LOCK_TIP = '宝宝已出生，无法再新增孕期记录';
+var PREG_FROZEN_TIP = '宝宝已出生，孕期数据已冻结，仅可查看、导出与设置宝宝档案';
+
+/**
+ * 宝贝是否已出生：填过出生日期即视为已出生（孕 28 周起可提前填写）。
+ *
+ * @returns {boolean} 已出生返回 true
+ */
+function babyIsBorn(){
+  var b = (typeof state === 'object' && state) ? state.baby : null;
+  var d = b ? b.birthDate : '';
+  return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+}
+
+/**
+ * 孕期新增 / 改动前的统一拦截：宝宝已出生时给出提示并拦下。
+ * 只挡「新增记录」与「孕期档案类改动」，编辑已有记录的入口不调用本函数。
+ *
+ * @param {string} [tip] 自定义提示文案；不传用默认的「无法再新增孕期记录」
+ * @returns {boolean} 已拦截返回 true；可以继续返回 false
+ */
+function blockPregWrite(tip){
+  if(!babyIsBorn()) return false;
+  toast(tip || PREG_LOCK_TIP);
+  return true;
+}
+
+/**
+ * 从孕期昵称推宝宝昵称：取「妈」字前面的部分（「小满妈妈」「小满妈」→「小满」）。
+ * 没有「妈」字就沿用孕期昵称；以「妈」开头或为空则返回空串（宝贝昵称本就选填）。
+ *
+ * @returns {string} 宝宝昵称，可能为空串
+ */
+function babyNickFromProfile(){
+  var n = String((state && state.profile && state.profile.name) || '').trim();
+  var i = n.indexOf('妈');
+  if(i > 0) return n.slice(0, i);
+  if(i === 0) return '';
+  return n;
 }
 
 /* ==================================================================
@@ -1426,6 +1900,8 @@ function bindChartEvents(){
 }
 
 window.addEventListener('resize', function(){
+  /* 公共层同时被孕期页与宝宝页加载：宝宝页没有 currentTab 与这些 canvas，直接跳过 */
+  if(typeof currentTab !== 'string') return;
   if(currentTab === 'metrics' && metricPane === 'lab') drawLabChart(chartHl);
   else if(currentTab === 'metrics' && metricPane === 'weight') drawWeightChart();
   else if(currentTab === 'metrics' && metricPane === 'feeling') drawFeelTrend();
@@ -1757,6 +2233,11 @@ function openQuickSheet(){
       +  '<span class="qm"><b>' + it.label + '</b><small>' + it.sub + '</small></span>'
       +  '</button>';
   }).join('') + '</div>';
+  /* 宝宝已出生：孕期数据整体冻结，面板顶部先说明，避免点进去才被拦 */
+  if(babyIsBorn()){
+    body = '<p class="hint" style="margin:0 0 10px">' + PREG_FROZEN_TIP
+         + '。补剂、待产包、爸爸清单、医院信息也一并冻结。</p>' + body;
+  }
   openSheet('快速记录', body,
     '<button class="btn btn-ghost btn-block" data-act="close-sheet">取消</button>');
 }
@@ -2213,12 +2694,16 @@ function buildBackupJson(withPhotos){
     weights: state.weights,
     exams: state.exams.map(function(e){ return examForBackup(e, withImg); }),
     dadTasks: state.dadTasks,
+    /* 爸爸清单自建分类与项目（v1.9.0 test16 新增，旧备份没有时按空处理） */
+    dadExtra: state.dadExtra,
     birthGuide: state.birthGuide,
     supplements: state.supplements,
     hospitalCard: state.hospitalCard,
     deliveryBag: state.deliveryBag,
     followUps: state.followUps || {},
     examTpl: state.examTpl || [],
+    /* 二期：出生信息与六类流水，两页共用同一份备份 */
+    baby: state.baby || { birthDate: '', records: [] },
     backupMeta: state.backupMeta,
     logs: state.logs || []
   }, null, 2);
@@ -2258,7 +2743,7 @@ function markBackupExported(){
   if(!state.backupMeta) state.backupMeta = { lastExportAt: 0, lastAutoAt: 0, lastTryAt: 0 };
   state.backupMeta.lastExportAt = Date.now();
   saveState();
-  render();
+  refreshView();
 }
 
 /* ==================== 体积统计与自动备份 ==================== */
@@ -2389,7 +2874,10 @@ function openSwitchPhone(){
     '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
     +   '<b style="font-size:13.5px">① 旧手机上导出</b>'
     +   '<div style="font-size:12.5px;color:var(--ink2);margin-top:6px;line-height:1.65">'
-    +     '点下方「导出完整备份」，在弹出选项里选「换机搬家 · 含原图」。只导轻量备份的话，新手机上报告照片不会回来。'
+    +     '点下方「导出完整备份」，在弹出选项里选「换机搬家 · 含原图」。导出的是一整个数据库文件：'
+    +     '孕期全部记录（档案 / 血值 / 体重 / 产检 / 补剂 / 待产包 / 身体感受 / 检查项模板）、'
+    +     '宝贝档案与出生后记录（出生日期 / 喂养 / 睡眠 / 大小便 / 黄疸 / 身长体重 / 疫苗）、报告照片都在里面。'
+    +     '只导轻量备份的话，新手机上报告照片不会回来。'
     +   '</div>'
     + '</div>'
     + '<div style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px">'
@@ -2408,6 +2896,7 @@ function openSwitchPhone(){
     +   (st.count
         ? '本机现有 ' + st.count + ' 张报告照片，完整备份会把它们一起打包。'
         : '本机还没有报告照片，完整备份与轻量备份体积一样。')
+    +   ' 两种备份都含孕期与宝贝两页的全部记录。'
     + '</p>',
     '<button class="btn btn-primary btn-block" data-act="switch-phone-export">导出完整备份（含原图）</button>'
     + '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="switch-phone-import">在新手机上导入备份</button>');
@@ -2512,7 +3001,7 @@ function importJson(file){
   reader.onload = function(){
     try{
       var d = JSON.parse(reader.result);
-      if(!d || (!d.labs && !d.exams && !d.weights && !d.profile && !d.logs && !d.supplements && !d.hospitalCard && !d.deliveryBag)) throw new Error('格式不对');
+      if(!d || (!d.labs && !d.exams && !d.weights && !d.profile && !d.logs && !d.supplements && !d.hospitalCard && !d.deliveryBag && !d.baby)) throw new Error('格式不对');
       pendingImport = d;
 
       var hasPhotos = d.photos !== 'excluded' && (d.exams || []).some(function(e){
@@ -2557,6 +3046,7 @@ function doImport(){
   }) : [];
   /* 兼容旧备份：没有新字段时置空，不报错 */
   state.dadTasks   = (d.dadTasks && typeof d.dadTasks === 'object') ? d.dadTasks : {};
+  state.dadExtra   = normalizeDadExtra(d.dadExtra);
   state.birthGuide = (d.birthGuide && typeof d.birthGuide === 'object') ? d.birthGuide : {};
   state.supplements  = normalizeSupplements(d.supplements);
   state.hospitalCard = normalizeHospitalCard(d.hospitalCard);
@@ -2565,6 +3055,8 @@ function doImport(){
   state.followUps    = normalizeFollowUps(d.followUps);
   /* 检查项模板：没有该字段的旧备份得到空数组 */
   state.examTpl      = normalizeExamTemplates(d.examTpl);
+  /* 出生后记录：旧备份没有该字段时得到空宝宝状态，不报错 */
+  state.baby         = normalizeBaby(d.baby);
   /* 导入不视为一次导出：导出时间戳沿用备份里的值，没有就置 0 由提醒兜底。
      自动备份时间戳是本机属性，导入前后保持不变——否则恢复一份旧包后，
      下次启动会立刻又写一份，白占一份轮转名额。 */
@@ -2582,7 +3074,7 @@ function doImport(){
   });
 
   saveState();
-  render();
+  refreshView();
   toast(keptPhotos ? '导入成功，已保留本机 ' + keptPhotos + ' 张照片' : '导入成功');
 }
 
@@ -2626,17 +3118,37 @@ function normalizeWeight(w){
 /* ==================================================================
    13. 示例数据
    ================================================================== */
+/**
+ * 载入示例数据：先让用户选「仅孕期」还是「孕期 + 宝宝档案」。
+ * 宝宝出生后孕期新增已被写锁拦下，这里同样不放行。
+ *
+ * @returns {void}
+ */
 function loadDemo(){
-  if(state.labs.length || state.exams.length || state.weights.length){
-    confirmSheet('载入示例数据', '当前已有记录，载入会再追加一组示例数据用于预览，确定吗？', '载入', demoApply);
-    return;
-  }
-  demoApply();
+  /* 示例数据会写入血值 / 产检 / 体重，等同新增孕期记录：宝宝出生后不再放行 */
+  if(blockPregWrite()) return;
+  var body = '<p class="placeholder-note">两种示例都会填满孕期各模块（血值、产检、体重、补剂打卡、'
+           + '身体感受、待产包、爸爸清单、医院信息、检查项模板）。'
+           + '<br>「孕期 + 宝宝档案」会按孕 37 周 3 天铺，宝宝出生 3 天，另含六类出生后记录；'
+           + '载入后孕期新增会被禁用（与真实场景一致）。</p>'
+           + '<button class="btn btn-primary btn-block" data-act="demo-load" data-mode="preg" style="margin-bottom:10px">仅孕期示例</button>'
+           + '<button class="btn btn-ghost btn-block" data-act="demo-load" data-mode="baby">孕期 + 宝宝档案</button>';
+  openSheet('载入示例数据', body,
+    '<button class="btn btn-ghost btn-block" data-act="close-sheet">取消</button>');
 }
 
-function demoApply(){
+/**
+ * 写入示例数据。
+ *
+ * @param {string} mode 'preg' 仅孕期（24 周） / 'baby' 孕期 + 宝宝档案（37 周 3 天、宝宝出生 3 天）
+ * @returns {void}
+ */
+function demoApply(mode){
+  if(blockPregWrite()) return;
+  var withBaby = (mode === 'baby');
   var today = todayStr();
-  var lmp = n2d(d2n(today) - 168 * DAY);   // 24 周
+  var gestDays = withBaby ? 262 : 168;     /* 37 周 3 天 / 24 周 */
+  var lmp = n2d(d2n(today) - gestDays * DAY);
 
   state.profile.lmp = lmp;
   state.profile.edd = n2d(d2n(lmp) + 280 * DAY);
@@ -2690,11 +3202,21 @@ function demoApply(){
   if(!num(state.profile.preWeight)) state.profile.preWeight = '52';
   if(!num(state.profile.height)) state.profile.height = '162';
 
+  /* 地区：让「出生办理指南」能按省市给出示例说明 */
+  if(!state.profile.province){ state.profile.province = '广东省'; state.profile.city = '深圳市'; }
+
   var demoWeights = [
     { off: 56,  kg: 52.4 }, { off: 70,  kg: 52.0 }, { off: 84,  kg: 53.2 },
     { off: 98,  kg: 54.6 }, { off: 112, kg: 56.0 }, { off: 126, kg: 57.1 },
     { off: 140, kg: 58.0 }, { off: 154, kg: 58.9 }, { off: 168, kg: 59.4 }
   ];
+  /* 带宝宝档案时孕周到 37 周 3 天，体重补到当前周，避免曲线停在 24 周 */
+  if(withBaby){
+    [{ off: 182, kg: 60.1 }, { off: 196, kg: 60.8 }, { off: 210, kg: 61.4 },
+     { off: 224, kg: 61.9 }, { off: 238, kg: 62.2 }, { off: 252, kg: 62.4 },
+     { off: gestDays, kg: 62.5 }
+    ].forEach(function(w){ demoWeights.push(w); });
+  }
   demoWeights.forEach(function(dw, i){
     state.weights.push({
       id: uid(),
@@ -2705,9 +3227,220 @@ function demoApply(){
     });
   });
 
+  demoFillSupplements();
+  demoFillFeelings();
+  demoFillBag(withBaby);
+  demoFillDadTasks(withBaby);
+  demoFillHospital();
+  demoFillTemplates();
+  if(withBaby) demoFillBaby();
+
+  /* 复查提醒：拿最后一条示例产检记录挂一条未来复查 */
+  var lastExam = state.exams[state.exams.length - 1];
+  if(lastExam){
+    state.followUps[lastExam.id] = {
+      date: n2d(d2n(today) + 7 * DAY),
+      note: '复查血常规、尿常规'
+    };
+  }
+
   saveState();
   currentTab = 'home';
   render();
   toast('示例数据已载入');
+}
+
+/**
+ * 示例数据：补剂打卡 —— 近 14 天按「每天叶酸 + 钙片、隔几天全部」的节奏铺一遍。
+ * 直接复用 state.supplements.items 里的 id，避免与用户已改过的补剂清单对不上。
+ *
+ * @returns {void}
+ */
+function demoFillSupplements(){
+  var items = (state.supplements && state.supplements.items) || [];
+  if(!items.length) return;
+  var base = d2n(todayStr());
+  for(var i = 0; i < 14; i++){
+    var d = n2d(base - i * DAY);
+    var n = (i % 3 === 0) ? items.length : Math.min(2, items.length);
+    var ids = [];
+    for(var j = 0; j < n; j++) ids.push(items[j].id);
+    state.supplements.days[d] = ids;
+  }
+}
+
+/**
+ * 示例数据：身体感受 —— 近 10 天，一天一条，四项分值有起伏、附一句备注。
+ * 已有当天的感受就不覆盖，避免重复载入时叠加。
+ *
+ * @returns {void}
+ */
+function demoFillFeelings(){
+  var seeds = [
+    { nausea:3, vomit:2, swelling:1, sleep:3, mood:4, note:'饭后有点反胃，散步后好一些' },
+    { nausea:1, vomit:1, swelling:2, sleep:4, mood:5, note:'状态不错，走了 5000 步' },
+    { nausea:2, vomit:1, swelling:2, sleep:2, mood:3, note:'夜里醒了两次，白天补了个觉' },
+    { nausea:1, vomit:1, swelling:3, sleep:3, mood:4, note:'腿有点胀，抬高后缓解' }
+  ];
+  var base = d2n(todayStr());
+  for(var i = 0; i < 10; i++){
+    var dstr = n2d(base - i * DAY);
+    if(feelingOf(dstr)) continue;
+    var s = seeds[i % seeds.length];
+    var p = dstr.split('-');
+    var when = new Date(+p[0], +p[1] - 1, +p[2], 21, 0, 0);
+    addLog('feeling', {
+      nausea: s.nausea, vomit: s.vomit, swelling: s.swelling,
+      sleep: s.sleep, mood: s.mood, note: s.note
+    }, when);
+  }
+}
+
+/**
+ * 示例数据：待产包 —— 勾掉一部分预设条目，再放两条自定义物品。
+ * 带宝宝档案时视为已经生完，预设条目全部勾上。
+ *
+ * @param {boolean} allDone 是否全部勾选
+ * @returns {void}
+ */
+function demoFillBag(allDone){
+  var checkedIds = allDone
+    ? BAG_PRESETS.map(function(it){ return it.id; })
+    : [
+        'bag-doc-1', 'bag-doc-2', 'bag-doc-3', 'bag-doc-4',
+        'bag-mom-1', 'bag-mom-2', 'bag-mom-3', 'bag-mom-4',
+        'bag-baby-1', 'bag-baby-2', 'bag-baby-3', 'bag-other-2'
+      ];
+  checkedIds.forEach(function(id){ state.deliveryBag.checked[id] = true; });
+  if(!(state.deliveryBag.custom || []).length){
+    state.deliveryBag.custom = [
+      { id: uid(), name: '月子牙刷', cat: 'mom' },
+      { id: uid(), name: '护脐贴', cat: 'baby' }
+    ];
+  }
+}
+
+/**
+ * 示例数据：爸爸行动清单。
+ * 仅孕期：勾掉孕晚期之前该做的准备项；带宝宝档案：住院、出院相关也勾上，产后项留空。
+ *
+ * @param {boolean} born 宝宝是否已出生（决定多勾几项）
+ * @returns {void}
+ */
+function demoFillDadTasks(born){
+  var ids = born
+    ? ['d01', 'd02', 'd03', 'd04', 'd05', 'd07', 'd08', 'd09', 'd11', 'd13']
+    : ['d01', 'd02', 'd07', 'd11', 'd13'];
+  ids.forEach(function(id){ state.dadTasks[id] = 1; });
+}
+
+/**
+ * 示例数据：医院信息卡 —— 六个字段各给一条示例内容。
+ *
+ * @returns {void}
+ */
+function demoFillHospital(){
+  state.hospitalCard = normalizeHospitalCard({
+    hospital: '市妇幼保健院',
+    doctor: '李医生',
+    dept: '产科门诊 3 楼',
+    phone: '0755-8888 6666',
+    parking: 'B2 停车场，2 号电梯上 3 楼',
+    note: '抽血在 2 楼，空腹项目尽量 9 点前到'
+  });
+}
+
+/**
+ * 示例数据：产检检查项模板 —— 已存在模板时不覆盖，避免冲掉用户自建模板。
+ *
+ * @returns {void}
+ */
+function demoFillTemplates(){
+  if((state.examTpl || []).length) return;
+  state.examTpl = [{
+    id: uid(),
+    name: '糖耐复查',
+    items: [
+      { n: '空腹血糖', u: 'mmol/L' },
+      { n: '餐后 1 小时', u: 'mmol/L' },
+      { n: '餐后 2 小时', u: 'mmol/L' }
+    ],
+    updated: Date.now()
+  }];
+}
+
+/**
+ * 示例数据：宝贝档案 + 出生后记录。
+ * 出生日期为今天往前 3 天（孕 37 周 0 天出生，与孕 37 周 3 天的示例孕期衔接），
+ * 记录覆盖出生当天到今天的喂养、睡眠、大小便、黄疸、身长体重、疫苗六类，只给数值不写判断。
+ *
+ * @returns {void}
+ */
+function demoFillBaby(){
+  var today = todayStr();
+  var birth = n2d(d2n(today) - 3 * DAY);
+  var days = [birth, n2d(d2n(birth) + DAY), n2d(d2n(birth) + 2 * DAY), today];
+  var feeds = [
+    { time: '06:40', p: { way: 'breast', minutes: '18', side: '左侧' } },
+    { time: '09:20', p: { way: 'breast', minutes: '15', side: '右侧' } },
+    { time: '12:10', p: { way: 'formula', ml: '60' } },
+    { time: '15:30', p: { way: 'breast', minutes: '20', side: '双侧' } },
+    { time: '18:40', p: { way: 'bottle', ml: '70' } },
+    { time: '22:05', p: { way: 'breast', minutes: '16', side: '左侧' } },
+    { time: '01:30', p: { way: 'formula', ml: '55' } }
+  ];
+  var sleeps = [
+    { time: '08:20', p: { start: '08:20', end: '10:05' } },
+    { time: '13:00', p: { start: '13:00', end: '15:10' } },
+    { time: '20:40', p: { start: '20:40', end: '23:30' } }
+  ];
+  var diapers = [
+    { time: '07:10', p: { pee: 1, poop: 0, kind: '小便' } },
+    { time: '10:20', p: { pee: 1, poop: 1, kind: '大小便', stool: '糊状' } },
+    { time: '13:40', p: { pee: 1, poop: 0, kind: '小便' } },
+    { time: '16:50', p: { pee: 1, poop: 1, kind: '大小便', stool: '偏稀' } },
+    { time: '21:10', p: { pee: 1, poop: 0, kind: '小便' } }
+  ];
+
+  var recs = [];
+  /**
+   * 往示例记录里塞一条。
+   *
+   * @param {string} kind 记录类型
+   * @param {string} date 日期
+   * @param {string} time 时间 HH:MM
+   * @param {Object} payload 该类型字段
+   * @returns {void}
+   */
+  function put(kind, date, time, payload){
+    recs.push({
+      id: uid(), kind: kind, date: date, time: time,
+      payload: payload || {}, created: Date.now()
+    });
+  }
+
+  days.forEach(function(d){
+    feeds.forEach(function(f){ put('feed', d, f.time, f.p); });
+    sleeps.forEach(function(s){ put('sleep', d, s.time, s.p); });
+    diapers.forEach(function(x){ put('diaper', d, x.time, x.p); });
+  });
+
+  /* 黄疸：出生第 2、3 天各测一次，只记经皮值与部位 */
+  put('jaundice', days[2], '09:30', { value: '8.6', site: '额头' });
+  put('jaundice', days[3], '09:10', { value: '9.2', site: '脸颊' });
+
+  /* 身长体重：出生当天与今天各一条 */
+  put('growth', birth, '10:00', { kg: '3.25', cm: '50', note: '出生时' });
+  put('growth', today, '09:00', { kg: '3.12', cm: '50' });
+
+  /* 疫苗：出生时两针 */
+  put('vaccine', birth, '11:20', { key: 'hepb1', name: '乙肝疫苗', dose: '第 1 剂' });
+  put('vaccine', birth, '11:30', { key: 'bcg', name: '卡介苗', dose: '第 1 剂' });
+
+  state.baby = normalizeBaby({
+    nickname: babyNickFromProfile(),
+    birthDate: birth,
+    records: recs
+  });
 }
 

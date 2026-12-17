@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+<meta content="#fbf7f6" name="theme-color">
+<title>宝宝日记 · 出生后记录</title>
+<link data-page-node-id="FF2MPuGY5sHr470C20Ja0v" href="css/style.css" rel="stylesheet">
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">宝宝</div>
+      <div class="brand-txt">
+        <b>宝宝日记</b>
+        <small>出生后记录</small>
+      </div>
+    </div>
+    <button class="top-gear" id="topGear" data-act="btab" data-tab="settings" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.07 4.14l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <main id="main"></main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="active" data-act="btab" data-tab="today">
+      <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+      <span>今天</span>
+    </button>
+    <button data-act="btab" data-tab="trend">
+      <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><path d="M4 19V5M4 19h16"/><path d="M7 15l3.6-4.4 3 2.4L19 7"/></svg>
+      <span>趋势</span>
+    </button>
+    <button class="tab-add" data-act="bquick-add" aria-label="快速记录"><span class="circle">＋</span></button>
+    <button data-act="btab" data-tab="vaccine">
+      <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><path d="M12 3l7 3v5.4c0 4.2-2.9 7.7-7 9.6-4.1-1.9-7-5.4-7-9.6V6z"/><path d="M9 12l2.2 2.2L15.4 10"/></svg>
+      <span>疫苗</span>
+    </button>
+    <button data-act="btab" data-tab="timeline">
+      <svg fill="none" height="22" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24" width="22"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3 1.9"/></svg>
+      <span>时间线</span>
+    </button>
+  </nav>
+</div>
+
+<div class="mask" data-act="close-bsheet" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <h3 id="sheetTitle">标题</h3>
+    <button aria-label="关闭" class="icon-btn" data-act="close-bsheet">✕</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-foot" id="sheetFoot"></div>
+</div>
+
+<!-- 二级选择器弹层（日期），层级高于记录表单 -->
+<div class="mask pick-mask" data-act="close-bpick" id="pickMask"></div>
+<div class="sheet pick-sheet" id="pickSheet">
+  <div class="sheet-head">
+    <h3 id="pickTitle">选择</h3>
+    <button aria-label="关闭" class="icon-btn" data-act="close-bpick">✕</button>
+  </div>
+  <div class="sheet-body" id="pickBody"></div>
+  <div class="sheet-foot" id="pickFoot"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 导入备份：与孕期页同一个隐藏输入框 -->
+<input accept=".json,application/json" hidden id="fileInput" type="file">
+
+<script src="data/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/baby.js"></script>
+</body>
+</html>

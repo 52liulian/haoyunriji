@@ -288,14 +288,18 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new ChromeClient());
 
         // 注册原生桥：页面用它触发「另存为」导出备份
-        webView.addJavascriptInterface(new AndroidBridge(), "AndroidBridge");
+        AndroidBridge bridge = new AndroidBridge();
+        webView.addJavascriptInterface(bridge, "AndroidBridge");
 
         webView.setBackgroundColor(Color.parseColor("#fbf7f6"));
 
         // 仅在无历史状态时加载入口；有状态时交给 onRestoreInstanceState 恢复，
-        // 避免 Activity 重建时重复 loadUrl 把正在编辑的页面冲掉
+        // 避免 Activity 重建时重复 loadUrl 把正在编辑的页面冲掉。
+        // 冷启动按「上次停留页」直接加载对应 html：不允许先渲染孕期页再用 JS 跳转，会闪屏。
         if (savedInstanceState == null) {
-            webView.loadUrl("file:///android_asset/index.html");
+            String startPage = bridge.startPage();
+            webView.loadUrl("file:///android_asset/"
+                    + ("baby".equals(startPage) ? "baby.html" : "index.html"));
         }
 
         // 桌面组件点击带来的目标 Tab，页面加载完成后由 onPageFinished 应用
@@ -480,6 +484,14 @@ public class MainActivity extends Activity {
                     + "PRIMARY KEY(exam_id, seq))");
             /* 杂项键值：爸爸行动清单勾选、出生办理指南选择等零散状态，值为 JSON 片段 */
             db.execSQL("CREATE TABLE IF NOT EXISTS misc (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+            /* 出生后记录（二期）：宝贝档案单行（昵称 + 出生日期），records 另表按条存 */
+            db.execSQL("CREATE TABLE IF NOT EXISTS baby_profile ("
+                    + "id INTEGER PRIMARY KEY CHECK(id=1), nickname TEXT, birthDate TEXT)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS baby_records ("
+                    + "seq INTEGER, id TEXT PRIMARY KEY, kind TEXT, date TEXT, time TEXT, "
+                    + "payload TEXT, created INTEGER)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_baby_records_date "
+                    + "ON baby_records(date, kind)");
             /* 高频流水：身体感受等，按条增量读写，不参与整份 state 重写 */
             db.execSQL("CREATE TABLE IF NOT EXISTS logs ("
                     + "id TEXT PRIMARY KEY, kind TEXT NOT NULL, date TEXT NOT NULL, "
@@ -1082,6 +1094,69 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* ==================== 冷启动页面 ==================== */
+
+        /**
+         * 冷启动该进哪一页（页面侧 getStartPage() 与 MainActivity 启动都用它）。
+         * 只有「上次停在宝宝页」且「确实填过出生日期」才进 baby.html，
+         * 否则回到孕期页，避免宝宝页只剩一张空引导卡。
+         *
+         * @return "baby" 或 "index"
+         */
+        public String startPage() {
+            SQLiteDatabase db = null;
+            try {
+                db = openDb();
+                JSONObject sp = readMisc(db, "startPage");
+                if (!"baby".equals(sp.optString("v", "index"))) {
+                    return "index";
+                }
+                boolean hasBirth = false;
+                Cursor c = db.rawQuery("SELECT birthDate FROM baby_profile WHERE id=1", null);
+                if (c != null) {
+                    if (c.moveToFirst() && c.getString(0) != null && !c.getString(0).isEmpty()) {
+                        hasBirth = true;
+                    }
+                    c.close();
+                }
+                if (!hasBirth) {
+                    /* 旧测试包：出生日期只在 misc.baby 里 */
+                    hasBirth = !readMisc(db, "baby").optString("birthDate", "").isEmpty();
+                }
+                return hasBirth ? "baby" : "index";
+            } catch (Exception e) {
+                return "index";
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /**
+         * 页面切换时记录「下次冷启动进哪一页」。
+         *
+         * @param page "baby" 或 "index"
+         * @return 写入成功返回 true
+         */
+        @JavascriptInterface
+        public boolean setStartPage(String page) {
+            SQLiteDatabase db = null;
+            try {
+                db = openDb();
+                JSONObject o = new JSONObject();
+                o.put("v", "baby".equals(page) ? "baby" : "index");
+                writeMisc(db, "startPage", o);
+                return true;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
         /* ==================== 桌面组件桥 ==================== */
 
         /** 桌面组件是否已添加到桌面（三种尺寸任一存在即算，以系统查询为准） */
@@ -1372,6 +1447,8 @@ public class MainActivity extends Activity {
 
             /* v1.4.0 新增状态：爸爸清单勾选、出生指南选择，整体以 JSON 片段存在 misc 表 */
             root.put("dadTasks", readMisc(db, "dadTasks"));
+            /* v1.9.0 test16：爸爸清单自建分类与项目 */
+            root.put("dadExtra", readMisc(db, "dadExtra"));
             root.put("birthGuide", readMisc(db, "birthGuide"));
             /* v1.5.0 新增状态：补剂打卡（清单 + 按天勾选）、医院信息卡、待产包勾选 */
             root.put("supplements", readMisc(db, "supplements"));
@@ -1384,6 +1461,46 @@ public class MainActivity extends Activity {
             /* v1.7.6：检查项自定义模板。页面侧是数组，misc 只存对象，所以包一层 list */
             JSONArray tplList = readMisc(db, "examTpl").optJSONArray("list");
             root.put("examTpl", tplList == null ? new JSONArray() : tplList);
+
+            /* v1.9.0：宝贝档案（昵称 / 出生日期）单行 + 出生后六类记录，各自一张表 */
+            JSONObject baby = new JSONObject();
+            boolean hasBabyRow = false;
+            Cursor cb = db.rawQuery("SELECT nickname,birthDate FROM baby_profile WHERE id=1", null);
+            if (cb != null) {
+                if (cb.moveToFirst()) {
+                    hasBabyRow = true;
+                    baby.put("nickname", str(cb, 0));
+                    baby.put("birthDate", str(cb, 1));
+                }
+                cb.close();
+            }
+
+            JSONArray babyRecords = new JSONArray();
+            Cursor cr = db.rawQuery(
+                    "SELECT id,kind,date,time,payload,created FROM baby_records ORDER BY seq", null);
+            if (cr != null) {
+                while (cr.moveToNext()) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", cr.getString(0));
+                    o.put("kind", cr.getString(1));
+                    o.put("date", cr.getString(2));
+                    o.put("time", cr.getString(3) == null ? "" : cr.getString(3));
+                    o.put("payload", parsePayload(cr.getString(4)));
+                    o.put("created", cr.getLong(5));
+                    babyRecords.put(o);
+                }
+                cr.close();
+            }
+
+            if (!hasBabyRow && babyRecords.length() == 0) {
+                /* 老库（v1.9.0 测试包）把整份 baby 存在 misc.baby，这里兜底读出，
+                   下次保存会自动迁进两张新表 */
+                JSONObject legacyBaby = readMisc(db, "baby");
+                root.put("baby", legacyBaby.length() > 0 ? legacyBaby : baby);
+            } else {
+                baby.put("records", babyRecords);
+                root.put("baby", baby);
+            }
 
             /* 高频流水：按日期、分钟、创建时间排序，页面按数组直接使用 */
             JSONArray logs = new JSONArray();
@@ -1437,6 +1554,8 @@ public class MainActivity extends Activity {
             final java.util.Set<String> keepFiles = new java.util.HashSet<String>();
             db.beginTransaction();
             try {
+                /* 冷启动页面是本机偏好，不属于页面 state：先读出，整表清空后再写回 */
+                JSONObject keepStartPage = readMisc(db, "startPage");
                 db.execSQL("DELETE FROM kv");
                 db.execSQL("DELETE FROM profile");
                 db.execSQL("DELETE FROM labs");
@@ -1445,6 +1564,11 @@ public class MainActivity extends Activity {
                 db.execSQL("DELETE FROM exam_items");
                 db.execSQL("DELETE FROM exam_images");
                 db.execSQL("DELETE FROM misc");
+                db.execSQL("DELETE FROM baby_profile");
+                db.execSQL("DELETE FROM baby_records");
+                if (keepStartPage.length() > 0) {
+                    writeMisc(db, "startPage", keepStartPage);
+                }
 
                 JSONObject p = root.optJSONObject("profile");
                 ContentValues pv = new ContentValues();
@@ -1459,6 +1583,7 @@ public class MainActivity extends Activity {
                 db.insertWithOnConflict("profile", null, pv, SQLiteDatabase.CONFLICT_REPLACE);
 
                 writeMisc(db, "dadTasks", root.optJSONObject("dadTasks"));
+                writeMisc(db, "dadExtra", root.optJSONObject("dadExtra"));
                 writeMisc(db, "birthGuide", root.optJSONObject("birthGuide"));
                 writeMisc(db, "supplements", root.optJSONObject("supplements"));
                 writeMisc(db, "hospitalCard", root.optJSONObject("hospitalCard"));
@@ -1470,6 +1595,34 @@ public class MainActivity extends Activity {
                 JSONArray tplArr = root.optJSONArray("examTpl");
                 tplWrap.put("list", tplArr == null ? new JSONArray() : tplArr);
                 writeMisc(db, "examTpl", tplWrap);
+                /* v1.9.0：宝贝档案单行 + 出生后记录逐条写入，清空时两表都删空（已在上方 DELETE） */
+                JSONObject baby = root.optJSONObject("baby");
+                ContentValues bv = new ContentValues();
+                bv.put("id", 1);
+                bv.put("nickname", baby == null ? "" : baby.optString("nickname", ""));
+                bv.put("birthDate", baby == null ? "" : baby.optString("birthDate", ""));
+                db.insertWithOnConflict("baby_profile", null, bv, SQLiteDatabase.CONFLICT_REPLACE);
+
+                JSONArray babyRecords = baby == null ? null : baby.optJSONArray("records");
+                if (babyRecords != null) {
+                    for (int i = 0; i < babyRecords.length(); i++) {
+                        JSONObject r = babyRecords.optJSONObject(i);
+                        if (r == null) {
+                            continue;
+                        }
+                        JSONObject rp = r.optJSONObject("payload");
+                        ContentValues rv = new ContentValues();
+                        rv.put("seq", i);
+                        rv.put("id", r.optString("id", ""));
+                        rv.put("kind", r.optString("kind", ""));
+                        rv.put("date", r.optString("date", ""));
+                        rv.put("time", r.optString("time", ""));
+                        rv.put("payload", rp == null ? "{}" : rp.toString());
+                        rv.put("created", r.optLong("created", 0L));
+                        db.insertWithOnConflict("baby_records", null, rv,
+                                SQLiteDatabase.CONFLICT_REPLACE);
+                    }
+                }
 
                 JSONArray labs = root.optJSONArray("labs");
                 if (labs != null) {

@@ -360,8 +360,11 @@ main{padding:0 16px}
 
 /* ===================== 时间轴 ===================== */
 .tl{position:relative;padding-left:22px}
+/* 竖线与圆点圆心水平对齐：全局 border-box，圆点总宽 9px（含 2.5px 描边）、
+   .tl-item 相对 .tl 左缩进 22px、圆点再左偏 21px，圆心落在 .tl 左侧 5.5px；
+   竖线取 1px 宽、left 5px，中心同样是 5.5px，且都是整数值，避开亚像素取整偏移 */
 .tl::before{
-  content:'';position:absolute;left:5px;top:6px;bottom:8px;width:1.5px;
+  content:'';position:absolute;left:5px;top:6px;bottom:8px;width:1px;
   background:linear-gradient(180deg,#f3dbe1,#efe8e9 60%,rgba(239,232,233,0));
 }
 .tl-item{position:relative;padding-bottom:18px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -735,9 +738,23 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
 }
 .tel-actions a:active{transform:scale(.98)}
 
-/* ===================== 待产包 ===================== */
-.bag-cat{display:flex;align-items:baseline;justify-content:space-between;margin:0 3px 8px}
-.bag-cat b{font-size:13.5px;font-weight:600}
+/* ===================== 待产包 / 爸爸清单 ===================== */
+/* 标题右侧的功能入口：＋ 项目 / ＋ 分类（仅编辑态），高度压到与标题一致，切模式时不顶动下方内容 */
+.title-acts{display:flex;align-items:baseline;gap:14px;flex:none}
+.title-acts .link{padding:2px;font-size:12.5px;line-height:1.2}
+/* 分类与条目都按自定义顺序渲染，容器即拖拽作用域 */
+.cat-wrap{display:flex;flex-direction:column}
+.cat-group{position:relative}
+/* 分类行：文字比条目标题大一档；右侧内缩 13px（= 卡片左内边距 16 − 分类行外边距 3），
+   让「改 / 删 / ☰」与条目行的操作钮左右对齐 */
+.bag-cat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 3px 8px;padding-right:13px;min-height:26px}
+/* 两种模式下右侧控件高度保持一致（勾选框 18px / 操作钮 26px），切编辑态行高不跳 */
+.cat-wrap .item-ops{min-height:26px}
+.bag-cat .cat-left{display:flex;align-items:baseline;gap:8px;min-width:0}
+.bag-cat .cat-ops{display:flex;align-items:center;gap:2px;flex:none}
+/* 分类行的操作钮与条目行完全同尺寸、同字号（26px 高 / 12.5px 字），只靠位置区分层级 */
+.bag-cat .cat-ops .icon-btn{font-size:12.5px;min-width:26px;height:26px;padding:0 5px;color:var(--ink3)}
+.bag-cat b{font-size:15.5px;font-weight:600}
 .bag-cat small{font-size:11.5px;color:var(--ink3)}
 .bag-add{display:flex;gap:8px;align-items:center;margin-top:12px}
 .bag-add .input{flex:1;min-width:0}
@@ -747,6 +764,44 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
   border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;
 }
 .bag-seg button.on{border-color:#f0b3c0;background:var(--brand-soft);color:var(--brand-dark)}
+
+/* 拖拽排序：把手 + 拖动中的浮起样式（自实现，不用原生 draggable） */
+.drag-h{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:26px;color:var(--ink3);font-size:15px;line-height:1;
+  cursor:grab;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.drag-h:active{cursor:grabbing;color:var(--brand-dark)}
+.item.dragging{
+  position:relative;z-index:3;background:#fff;opacity:.97;
+  box-shadow:0 10px 24px rgba(120,80,92,.18);border-radius:12px;
+}
+.cat-group.dragging{
+  z-index:3;background:#fff;opacity:.97;
+  box-shadow:0 10px 24px rgba(120,80,92,.18);border-radius:14px;
+}
+.cat-group.dragging .bag-cat{margin-top:6px}
+body.dg-on{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* 进度卡底部的胶囊操作：重置（浅色）+ 编辑 / 完成（主色），靠右下角 */
+.prog-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
+.prog-foot .hint{flex:1;min-width:0}
+.prog-acts{display:flex;align-items:center;gap:8px;flex:none}
+.cap{
+  border:0;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:600;
+  line-height:1.2;cursor:pointer;white-space:nowrap;
+}
+.cap-main{
+  background:linear-gradient(135deg,#f0a0b0,#e57f93);color:#fff;
+  box-shadow:0 6px 14px rgba(229,127,147,.28);
+}
+.cap-main:active{transform:scale(.97)}
+.cap-ghost{background:#f7f2f3;color:var(--ink2)}
+.cap-ghost:hover{color:var(--brand-dark)}
+/* 徽章样式选择：chip 里直接放一个真实徽章预览 */
+.badge-pick{border:1px solid var(--line);background:#fdfbfb;border-radius:10px;padding:6px 10px;cursor:pointer}
+.badge-pick.on{border-color:#f0b3c0;background:var(--brand-soft)}
 
 /* ===================== 身体感受 ===================== */
 .feel-row{display:flex;align-items:center;gap:9px;margin-bottom:11px}
@@ -769,7 +824,7 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
 }
 
 /* ===================== 备份提醒 ===================== */
-.nudge{background:#fff7ec;border:1px solid #f0dfc0}
+.nudge{background:#fff7ec;border:1px solid #f0dfc0;margin-top:12px}
 .nudge b{display:block;font-size:13.5px;color:#8a5a1a;margin-bottom:6px}
 .nudge p{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:#8a5a1a}
 
@@ -787,12 +842,43 @@ textarea{resize:vertical;min-height:72px;line-height:1.6}
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* ===================== 二期：出生后记录（baby.html） ===================== */
+/* 时间线新增两个圆点色，沿用孕期页的 dot 语义 */
+.dot.blue{background:#7d9fc7}
+.dot.plum{background:#b48ec9}
+
+/* 趋势：两张柱状图卡片 */
+.btrend{padding:14px 12px 8px}
+.btrend-head{display:flex;align-items:baseline;justify-content:space-between;padding:0 2px 4px}
+.btrend-head b{font-size:13.5px;font-weight:600}
+.btrend-head span{font-size:11px;color:var(--ink3)}
+.btrend-canvas{display:block;width:100%}
+
+/* 表单里的单选胶囊：性状、部位、侧别 */
+.bchips{display:flex;flex-wrap:wrap;gap:6px}
+.bchip{
+  border:1px solid var(--line);background:#fdfbfb;color:var(--ink2);
+  border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.bchip.on{border-color:#f0b3c0;background:var(--brand-soft);color:var(--brand-dark)}
+
+/* 时间线：按日查看的日期条 */
+.bday-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}
+.bday-nav .btn{flex:none}
+
+/* 最近测量：两条记录之间留白 */
+.bmeasure-next{margin-top:12px}
+
 /* ===================== 响应式 ===================== */
 @media (max-width:360px){
   .hero-week b{font-size:40px}
   .lab-date{width:54px}
-  .quick{grid-template-columns:1fr}
+}
+/* 两列布局（快捷卡 / 小数据块）只在极窄屏才折行：360px 是主流安卓机宽度，折叠了会让 HCG / 孕酮与快捷卡变成上下两行 */
+@media (max-width:330px){
   .mini-grid{grid-template-columns:1fr}
+  .quick{grid-template-columns:1fr}
 }
 @media (min-width:760px){
   body{padding:0 0 40px}

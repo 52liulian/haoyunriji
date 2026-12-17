@@ -382,3 +382,42 @@ function regionText(pv, c){
   return (c && c !== pv) ? (pv + ' · ' + c) : pv;
 }
 
+/* ==================================================================
+   数据：孩子出生后记录（0–6 个月）静态表
+   —— 只列枚举与计划，不写任何结论性文案。
+   ================================================================== */
+
+/* 喂养方式三选一：母乳按分钟、瓶喂与配方按 ml，两边不互算 */
+var BABY_FEED_WAYS = [
+  { k: 'breast',  label: '母乳',   unit: 'min', hint: '记录时长（分钟）' },
+  { k: 'bottle',  label: '瓶喂',   unit: 'ml',  hint: '记录奶量（ml）' },
+  { k: 'formula', label: '配方奶', unit: 'ml',  hint: '记录奶量（ml）' }
+];
+
+/* 母乳侧别：可留空 */
+var BABY_BREAST_SIDES = ['双侧', '左侧', '右侧'];
+
+/* 大小便分类 */
+var BABY_DIAPER_KINDS = ['小便', '大便', '大小便'];
+
+/* 大便性状：可留空 */
+var BABY_STOOL_TYPES = ['糊状', '偏稀', '偏干', '奶瓣', '泡沫', '其他'];
+
+/* 黄疸经皮测量部位：可留空 */
+var BABY_JAUNDICE_SITES = ['额头', '脸颊', '胸口', '其他'];
+
+/* 0–6 个月国家免疫规划疫苗：at 为建议月龄，用于推算建议接种日期 */
+var BABY_VACCINES = [
+  { key: 'hepb1', name: '乙肝疫苗',         dose: '第 1 剂', at: 0, atText: '出生时' },
+  { key: 'bcg',   name: '卡介苗',           dose: '第 1 剂', at: 0, atText: '出生时' },
+  { key: 'hepb2', name: '乙肝疫苗',         dose: '第 2 剂', at: 1, atText: '1 月龄' },
+  { key: 'ipv1',  name: '脊灰灭活疫苗',     dose: '第 1 剂', at: 2, atText: '2 月龄' },
+  { key: 'ipv2',  name: '脊灰灭活疫苗',     dose: '第 2 剂', at: 3, atText: '3 月龄' },
+  { key: 'dtap1', name: '百白破疫苗',       dose: '第 1 剂', at: 3, atText: '3 月龄' },
+  { key: 'bopv3', name: '脊灰减毒活疫苗',   dose: '第 3 剂', at: 4, atText: '4 月龄' },
+  { key: 'dtap2', name: '百白破疫苗',       dose: '第 2 剂', at: 4, atText: '4 月龄' },
+  { key: 'dtap3', name: '百白破疫苗',       dose: '第 3 剂', at: 5, atText: '5 月龄' },
+  { key: 'hepb3', name: '乙肝疫苗',         dose: '第 3 剂', at: 6, atText: '6 月龄' },
+  { key: 'mpsv1', name: 'A 群流脑多糖疫苗', dose: '第 1 剂', at: 6, atText: '6 月龄' }
+];
+

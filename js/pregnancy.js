@@ -101,10 +101,25 @@ function viewHome(){
   var today = todayStr();
   var g = gestAge(today);
   var edd = getEdd();
+  /* 填过出生日期就按「已出生」处理：孕期不再记录，也不再算孕周 / 预产期倒数 */
+  var born = babyIsBorn();
   var html = '';
 
   /* --- Hero --- */
-  if(!g){
+  if(born){
+    /* 已出生：阶段换成「宝宝已出生」，孕周与进度照旧保留，
+       预产期一栏换成「昵称 · 出生日期 出生」，孕周卡片入口换成宝宝页 */
+    var bornNick = (state.baby && state.baby.nickname) || '宝宝';
+    html += '<div class="hero">'
+         +   '<div class="hero-top">'
+         +     '<span class="pill">已出生</span>'
+         +     '<span class="hero-date">' + fmtCN(today) + '</span>'
+         +   '</div>'
+         +   '<div class="hero-week">' + (g ? '<b>' + g.w + '</b> 周 <b>' + g.d + '</b> 天' : '—') + '</div>'
+         +   '<div class="hero-meta">' + esc(bornNick) + ' · ' + state.baby.birthDate + ' 出生</div>'
+         +   '<button class="hero-card-btn" data-act="goto-baby">进入宝宝页 ›</button>'
+         + '</div>';
+  }else if(!g){
     html += '<div class="hero hero-empty">'
          +  '<h2>先记录你的孕期信息</h2>'
          +  '<p>填写末次月经第一天，自动帮你算孕周、预产期和产检时间</p>'
@@ -132,49 +147,52 @@ function viewHome(){
          + '</div>';
   }
 
-  /* --- 快捷操作 --- */
-  html += '<div class="quick">'
-       +   '<button class="qbtn" data-act="add-lab">'
-       +     '<span class="qi">＋</span><b>记录 HCG / 孕酮</b><small>输入抽血结果，自动画趋势</small>'
-       +   '</button>'
-       +   '<button class="qbtn alt" data-act="add-exam">'
-       +     '<span class="qi">＋</span><b>新增产检记录</b><small>B超、NT、糖耐等各类检查</small>'
-       +   '</button>'
-       + '</div>';
+  /* --- 快捷操作：宝宝已出生后整块隐藏（新增记录会被冻结拦截） --- */
+  if(!born){
+    html += '<div class="quick">'
+         +   '<button class="qbtn" data-act="add-lab">'
+         +     '<span class="qi">＋</span><b>记录 HCG / 孕酮</b><small>输入抽血结果，自动画趋势</small>'
+         +   '</button>'
+         +   '<button class="qbtn alt" data-act="add-exam">'
+         +     '<span class="qi">＋</span><b>新增产检记录</b><small>B超、NT、糖耐等各类检查</small>'
+         +   '</button>'
+         + '</div>';
+  }
 
-  /* --- 爸爸行动清单入口 --- */
-  var dadTasks = state.dadTasks || null;
-  var dadDone = 0, dadTotal = 0;
-  if(dadTasks){ for(var dk in dadTasks){ if(dadTasks[dk]) dadDone++; dadTotal++; } }
-  var dadProgress = (dadTasks && dadTotal) ? (dadDone + '/' + dadTotal) : '待开始';
-  html += '<div class="card" data-act="tab" data-tab="birth" data-pane="dad" style="cursor:pointer;margin-top:14px">'
-       +   '<div class="item">'
-       +     '<span class="dot mint"></span>'
-       +     '<div class="item-main">'
-       +       '<div class="item-title"><b>爸爸行动清单</b></div>'
-       +       '<div class="item-sub">待产到出生，陪产爸爸该做的事</div>'
-       +     '</div>'
-       +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">' + dadProgress + ' ›</span></div>'
-       +   '</div>'
-       + '</div>';
+  /* --- 爸爸行动清单 / 医院信息：孕中期（11 周）起才显示，更早用不上；
+     宝宝出生后这两块也随之隐藏，页面只留已出生状态与历史记录 --- */
+  if(!born && g && g.w >= 11){
+    var dadSt = dadStats();
+    var dadProgress = dadSt.done ? (dadSt.done + '/' + dadSt.total) : '待开始';
+    html += '<div class="card" data-act="tab" data-tab="birth" data-pane="dad" style="cursor:pointer;margin-top:14px">'
+         +   '<div class="item">'
+         +     '<span class="dot mint"></span>'
+         +     '<div class="item-main">'
+         +       '<div class="item-title"><b>爸爸行动清单</b></div>'
+         +       '<div class="item-sub">待产到出生，陪产爸爸该做的事</div>'
+         +     '</div>'
+         +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">' + dadProgress + ' ›</span></div>'
+         +   '</div>'
+         + '</div>';
 
-  /* --- 医院信息入口：孕晚期半夜出发前最常翻的一张卡 --- */
-  var hc = state.hospitalCard || {};
-  var hcDone = hospitalHasData();
-  var hcSub = hcDone
-    ? ((hc.hospital || '医院信息') + (String(hc.phone || '').trim() ? ' · 急诊电话已记' : ''))
-    : '医院 · 医生 · 急诊电话';
-  html += '<div class="card" data-act="goto-hospital" style="cursor:pointer;margin-top:10px">'
-       +   '<div class="item">'
-       +     '<span class="dot ' + (hcDone ? 'mint' : 'gray') + '"></span>'
-       +     '<div class="item-main">'
-       +       '<div class="item-title"><b>医院信息</b></div>'
-       +       '<div class="item-sub">' + esc(hcSub) + '</div>'
-       +     '</div>'
-       +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">'
-       +       (hcDone ? '查看' : '去填写') + ' ›</span></div>'
-       +   '</div>'
-       + '</div>';
+    /* 医院信息入口：孕晚期半夜出发前最常翻的一张卡 */
+    var hc = state.hospitalCard || {};
+    var hcDone = hospitalHasData();
+    var hcSub = hcDone
+      ? ((hc.hospital || '医院信息') + (String(hc.phone || '').trim() ? ' · 急诊电话已记' : ''))
+      : '医院 · 医生 · 急诊电话';
+    html += '<div class="card" data-act="goto-hospital" style="cursor:pointer;margin-top:10px">'
+         +   '<div class="item">'
+         +     '<span class="dot ' + (hcDone ? 'mint' : 'gray') + '"></span>'
+         +     '<div class="item-main">'
+         +       '<div class="item-title"><b>医院信息</b></div>'
+         +       '<div class="item-sub">' + esc(hcSub) + '</div>'
+         +     '</div>'
+         +     '<div class="item-ops"><span style="font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:3px">'
+         +       (hcDone ? '查看' : '去填写') + ' ›</span></div>'
+         +   '</div>'
+         + '</div>';
+  }
 
   /* --- 体重 --- */
   var wst = weightStats();
@@ -332,18 +350,161 @@ function viewBirth(){
 }
 
 /* ---------------- 待产包清单 ---------------- */
-/** 某个分类下的全部条目：预设在前，自定义在后 */
-function bagListFor(cat){
-  var arr = [];
-  BAG_PRESETS.forEach(function(it){ if(it.cat === cat) arr.push(it); });
-  (state.deliveryBag.custom || []).forEach(function(it){ if(it.cat === cat) arr.push(it); });
-  return arr;
+/** 待产包全部分类：内置 + 自建，未排序过的按内置顺序在前 */
+function bagCatsAll(){
+  var all = [];
+  BAG_CATS.forEach(function(c){ all.push({ k: c.k, name: c.name, builtin: true }); });
+  (state.deliveryBag.cats || []).forEach(function(c){ all.push({ k: c.k, name: c.name, builtin: false }); });
+  return all;
 }
 
-/** 待产包整体进度 */
+/**
+ * 按分类键取分类原始信息（含改名后的显示名）。
+ *
+ * @param {string} k 分类键
+ * @returns {Object|null} { k, name, builtin }；不存在返回 null
+ */
+function bagCatRaw(k){
+  var hit = null;
+  BAG_CATS.forEach(function(c){ if(c.k === k) hit = { k: k, name: c.name, builtin: true }; });
+  (state.deliveryBag.cats || []).forEach(function(c){
+    if(c.k === k) hit = { k: k, name: c.name, builtin: false };
+  });
+  if(hit && state.deliveryBag.catNames[k]) hit.name = state.deliveryBag.catNames[k];
+  return hit;
+}
+
+/** 待产包可见分类：按自定义顺序排列，应用改名并过滤已删除的内置分类 */
+function bagCatList(){
+  var all = bagCatsAll();
+  var byKey = {};
+  all.forEach(function(c){ byKey[c.k] = c; });
+  var seq = [];
+  normOrder(state.deliveryBag.catOrder).forEach(function(k){ if(byKey[k]) seq.push(byKey[k]); });
+  all.forEach(function(c){ if(seq.indexOf(c) < 0) seq.push(c); });
+  var out = [];
+  seq.forEach(function(c){
+    if(state.deliveryBag.hiddenCats[c.k]) return;
+    out.push({ k: c.k, name: state.deliveryBag.catNames[c.k] || c.name, builtin: c.builtin });
+  });
+  return out;
+}
+
+/**
+ * 按条目 id 取原始信息（含改名 / 内容 / 徽章的覆盖值，可能属于已隐藏分类）。
+ *
+ * @param {string} id 条目 id
+ * @returns {Object|null} { id, name, cat, custom, content, badge }；不存在返回 null
+ */
+function bagItemRaw(id){
+  var hit = null;
+  BAG_PRESETS.forEach(function(it){
+    if(it.id === id) hit = { id: id, name: it.name, cat: it.cat, custom: false, content: '', badge: null };
+  });
+  (state.deliveryBag.custom || []).forEach(function(it){
+    if(it.id === id){
+      hit = {
+        id: id, name: it.name, cat: it.cat, custom: true,
+        content: it.content || '',
+        badge: it.badge ? normBadgeOne(it.badge) : null
+      };
+    }
+  });
+  if(!hit) return null;
+  var db = state.deliveryBag;
+  if(db.itemNames[id]) hit.name = db.itemNames[id];
+  if((db.itemDetails || {})[id]) hit.content = db.itemDetails[id];
+  if((db.itemBadges || {})[id]) hit.badge = db.itemBadges[id];
+  return hit;
+}
+
+/** 某个分类下的可见条目：按自定义顺序排列，应用改名 / 内容 / 徽章并过滤已删除的内置条目 */
+function bagListFor(cat){
+  var all = [];
+  BAG_PRESETS.forEach(function(it){
+    if(it.cat === cat) all.push({ id: it.id, name: it.name, cat: cat, custom: false, content: '', badge: null });
+  });
+  (state.deliveryBag.custom || []).forEach(function(it){
+    if(it.cat === cat){
+      all.push({
+        id: it.id, name: it.name, cat: cat, custom: true,
+        content: it.content || '',
+        badge: it.badge ? normBadgeOne(it.badge) : null
+      });
+    }
+  });
+  var byId = {};
+  all.forEach(function(it){ byId[it.id] = it; });
+  var seq = [];
+  normOrder((state.deliveryBag.itemOrder || {})[cat]).forEach(function(id){ if(byId[id]) seq.push(byId[id]); });
+  all.forEach(function(it){ if(seq.indexOf(it) < 0) seq.push(it); });
+  var names = state.deliveryBag.itemNames || {};
+  var details = state.deliveryBag.itemDetails || {};
+  var badges = state.deliveryBag.itemBadges || {};
+  var out = [];
+  seq.forEach(function(it){
+    if(state.deliveryBag.hiddenItems[it.id]) return;
+    out.push({
+      id: it.id,
+      name: names[it.id] || it.name,
+      cat: it.cat,
+      custom: it.custom,
+      content: details[it.id] || it.content,
+      badge: badges[it.id] || it.badge
+    });
+  });
+  return out;
+}
+
+/** 清单是否处于编辑态：全局一个开关，切 Tab / 切分段时复位 */
+var listEdit = false;
+/** 编辑态里是否动过顺序 / 内容：点「完成」或离开编辑态时统一落库 */
+var listDirty = false;
+
+/**
+ * 退出清单编辑态：有未保存的改动就统一落库一次（拖动只在内存里改顺序）。
+ *
+ * @returns {void}
+ */
+function exitListEdit(){
+  if(!listEdit && !listDirty) return;
+  listEdit = false;
+  if(listDirty){
+    saveState();
+    listDirty = false;
+  }
+}
+
+/**
+ * 进度卡右下角的两个胶囊按钮：重置（浅色）+ 编辑 / 完成（主色）。
+ *
+ * @param {string} resetAct 重置动作名
+ * @param {boolean} edit 当前是否在编辑态
+ * @returns {string} 胶囊按钮组 HTML
+ */
+function progActs(resetAct, edit){
+  return '<span class="prog-acts">'
+    +   '<button class="cap cap-ghost" data-act="' + resetAct + '">重置</button>'
+    +   '<button class="cap cap-main" data-act="list-edit">' + (edit ? '完成' : '编辑') + '</button>'
+    + '</span>';
+}
+
+/**
+ * 条目徽章 HTML：文案为空时不出徽章，样式沿用 .badge 的类名。
+ *
+ * @param {Object|null} b { text, tone }
+ * @returns {string} 可直接插入的 span；无徽章返回空串
+ */
+function badgeHtml(b){
+  if(!b || !b.text) return '';
+  var tone = BADGE_KEYS.indexOf(b.tone) >= 0 ? b.tone : 'mute';
+  return '<span class="badge ' + tone + '">' + esc(b.text) + '</span>';
+}
+
+/** 待产包整体进度：只统计可见分类下的可见条目 */
 function bagProgress(){
   var total = 0, done = 0;
-  BAG_CATS.forEach(function(c){
+  bagCatList().forEach(function(c){
     bagListFor(c.k).forEach(function(it){
       total++;
       if(state.deliveryBag.checked[it.id]) done++;
@@ -353,44 +514,88 @@ function bagProgress(){
 }
 
 /**
- * 待产包分段：总进度 + 按分类的可勾选清单。
- * 自定义条目可删除；勾选状态与自定义条目分别存在 misc.deliveryBag。
+ * 待产包分段：总进度（右下角胶囊「重置 / 编辑」）+ 按分类的可勾选清单。
+ * 平时列表只显示勾选框；点「编辑」后出现分类与条目的改 / 删 / 拖动排序，勾选框隐藏。
+ * 分类与条目都支持改名、删除、拖拽排序，勾选与自定义内容统一存在 misc.deliveryBag。
+ * 宝宝已出生后只读：不渲染入口与操作按钮。
+ *
  * @returns {string} 可直接插入页面的 HTML
  */
 function viewDeliveryBag(){
   var st = bagProgress();
   var pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+  var ro = babyIsBorn();
+  var edit = listEdit && !ro;
   var html = '<div class="sec-title"><h3>待产包</h3>'
-           +   '<button class="link" data-act="bag-add">＋ 添加</button></div>'
+           +   (edit ? '<span class="title-acts">'
+                    +   '<button class="link" data-act="bag-add">＋ 项目</button>'
+                    +   '<button class="link" data-act="bag-add-cat">＋ 分类</button>'
+                    + '</span>' : '')
+           + '</div>'
            + '<div class="card" style="margin-bottom:12px">'
            +   '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">'
            +     '<b style="font-size:14px">已备 ' + st.done + ' / ' + st.total + '</b>'
            +     '<span style="font-size:12px;color:var(--ink3)">' + pct + '%</span>'
            +   '</div>'
            +   '<div class="hero-bar" style="background:var(--brand-soft)"><i style="width:' + pct + '%;background:var(--brand)"></i></div>'
-           +   '<p class="hint" style="margin-top:10px">清单按常见医院要求整理，可按本院规定增删；入院前当对照表逐项核对一遍。</p>'
+           +   '<div class="prog-foot">'
+           +     '<span class="hint" style="margin:0">清单按常见医院要求整理，可按本院规定增删；入院前当对照表逐项核对一遍。</span>'
+           +     (ro ? '' : progActs('reset-bag', edit))
+           +   '</div>'
            + '</div>';
 
-  BAG_CATS.forEach(function(c){
+  var cats = bagCatList();
+  if(!cats.length){
+    return html + emptyCard({
+      title: '还没有待产包分类',
+      desc: edit ? '点上面的「＋ 分类」新建一个，再把要带的东西逐项加进去'
+                  : '点进度卡上的「编辑」，就能新建分类并逐项添加',
+      action: ro ? null : (edit ? { label: '新建分类', act: 'bag-add-cat' } : { label: '编辑清单', act: 'list-edit' })
+    });
+  }
+
+  html += '<div class="cat-wrap" data-drag-scope="bag-cats">';
+  cats.forEach(function(c){
     var list = bagListFor(c.k);
     var hit = list.filter(function(it){ return state.deliveryBag.checked[it.id]; }).length;
-    html += '<div class="bag-cat"><b>' + c.name + '</b><small>' + hit + ' / ' + list.length + '</small></div>'
-         +  '<div class="card" style="margin-bottom:12px;padding-top:6px;padding-bottom:6px"><div class="list">';
+    html += '<section class="cat-group" data-drag="1" data-mod="bag" data-kind="cat" data-key="' + esc(c.k) + '">'
+         +  '<div class="bag-cat">'
+         +    '<span class="cat-left"><b>' + esc(c.name) + '</b><small>' + hit + ' / ' + list.length + '</small></span>'
+         +    (edit ? '<span class="cat-ops">'
+                    +   '<button class="icon-btn" data-act="bag-cat-edit" data-k="' + esc(c.k) + '" title="重命名分类">改</button>'
+                    +   '<button class="icon-btn" data-act="bag-cat-del" data-k="' + esc(c.k) + '" title="删除分类">删</button>'
+                    +   '<span class="drag-h" data-act="drag-h" data-drag-h title="拖动排序">☰</span>'
+                    + '</span>' : '')
+         +  '</div>'
+         +  '<div class="card" style="margin-bottom:12px;padding-top:6px;padding-bottom:6px">'
+         +    '<div class="list" data-drag-scope="bag-items" data-group="' + esc(c.k) + '">';
+    if(!list.length){
+      html += '<div class="empty" style="padding:16px 0"><p>这个分类下还没有物品'
+           +  (edit ? '，点上面的「＋ 项目」添加' : '，点「编辑」后可以添加') + '</p></div>';
+    }
     list.forEach(function(it){
       var on = !!state.deliveryBag.checked[it.id];
-      var custom = it.id.indexOf('bag-custom-') === 0;
-      html += '<div class="item" data-act="bag-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer">'
+      html += '<div class="item" data-drag="1" data-mod="bag" data-kind="item" data-key="' + esc(it.id) + '"'
+        +     ' data-group="' + esc(c.k) + '"'
+        +     (edit ? ' style="cursor:default"' : ' data-act="bag-toggle" data-id="' + esc(it.id) + '" style="cursor:pointer"') + '>'
         +     '<span class="dot ' + (on ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
-        +     '<div class="item-main"><div class="item-title"><b style="'
-        +       (on ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(it.name) + '</b></div></div>'
+        +     '<div class="item-main">'
+        +       '<div class="item-title"><b style="'
+        +         (on ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(it.name) + '</b>'
+        +         badgeHtml(it.badge) + '</div>'
+        +       (it.content ? '<div class="item-sub">' + esc(it.content) + '</div>' : '')
+        +     '</div>'
         +     '<div class="item-ops">'
-        +       '<span class="ck' + (on ? ' on' : '') + '" aria-hidden="true"></span>'
-        +       (custom ? '<button class="icon-btn" data-act="bag-del" data-id="' + esc(it.id) + '" title="删除">删</button>' : '')
+        +       (edit ? '<button class="icon-btn" data-act="bag-item-edit" data-id="' + esc(it.id) + '" title="编辑">改</button>'
+                 + '<button class="icon-btn" data-act="bag-item-del" data-id="' + esc(it.id) + '" title="删除">删</button>'
+                 + '<span class="drag-h" data-act="drag-h" data-drag-h title="拖动排序">☰</span>'
+                 : '<span class="ck' + (on ? ' on' : '') + '" aria-hidden="true"></span>')
         +     '</div>'
         +   '</div>';
     });
-    html += '</div></div>';
+    html += '</div></div></section>';
   });
+  html += '</div>';
   return html;
 }
 
@@ -436,44 +641,245 @@ function viewHospitalCard(){
   return html;
 }
 
-function viewDadTasks(){
-  var done = 0;
-  DAD_TASKS.forEach(function(t){ if(state.dadTasks[t.id]) done++; });
-  var total = DAD_TASKS.length;
-  var pct = total ? Math.round(done / total * 100) : 0;
+/* ---------------- 爸爸行动清单 ---------------- */
+/**
+ * 按分类键取分类原始信息（含改名后的显示名）。分类键即内置阶段名或自建分类名。
+ *
+ * @param {string} key 分类键
+ * @returns {Object|null} { key, name, builtin }；不存在返回 null
+ */
+function dadStageRaw(key){
+  var hit = null;
+  var extra = state.dadExtra || {};
+  DAD_TASKS.forEach(function(t){ if(t.stage === key) hit = { key: key, name: key, builtin: true }; });
+  if(!hit && (extra.stages || []).indexOf(key) >= 0) hit = { key: key, name: key, builtin: false };
+  if(!hit){
+    (extra.items || []).forEach(function(it){ if(it.stage === key) hit = { key: key, name: key, builtin: false }; });
+  }
+  if(hit && (extra.stageNames || {})[key]) hit.name = extra.stageNames[key];
+  return hit;
+}
 
-  var html = '<div class="card" style="margin-bottom:14px">'
+/** 爸爸清单可见分类：按自定义顺序排列，应用改名并过滤已删除的内置分类 */
+function dadStageItems(){
+  var extra = state.dadExtra || {};
+  var all = [];
+  var seen = {};
+  DAD_TASKS.forEach(function(t){
+    if(seen[t.stage]) return;
+    seen[t.stage] = true;
+    all.push({ key: t.stage, name: t.stage, builtin: true });
+  });
+  (extra.stages || []).forEach(function(s){
+    if(seen[s]) return;
+    seen[s] = true;
+    all.push({ key: s, name: s, builtin: false });
+  });
+  (extra.items || []).forEach(function(it){
+    if(seen[it.stage]) return;
+    seen[it.stage] = true;
+    all.push({ key: it.stage, name: it.stage, builtin: false });
+  });
+
+  var byKey = {};
+  all.forEach(function(c){ byKey[c.key] = c; });
+  var seq = [];
+  normOrder(extra.stageOrder).forEach(function(k){ if(byKey[k]) seq.push(byKey[k]); });
+  all.forEach(function(c){ if(seq.indexOf(c) < 0) seq.push(c); });
+
+  var out = [];
+  seq.forEach(function(c){
+    if((extra.hiddenStages || {})[c.key]) return;
+    out.push({ key: c.key, name: (extra.stageNames || {})[c.key] || c.name, builtin: c.builtin });
+  });
+  return out;
+}
+
+/**
+ * 按项目 id 取原始信息（含改名 / 内容 / 徽章的覆盖值，可能属于已隐藏分类）。
+ *
+ * @param {string} id 项目 id
+ * @returns {Object|null} { id, title, stage, custom, detail, badge }；不存在返回 null
+ */
+function dadItemRaw(id){
+  var hit = null;
+  DAD_TASKS.forEach(function(t){
+    if(t.id === id){
+      hit = {
+        id: id, title: t.title, stage: t.stage, custom: false, detail: t.detail,
+        badge: { text: t.tag, tone: dadTagTone(t.tag) }
+      };
+    }
+  });
+  ((state.dadExtra && state.dadExtra.items) || []).forEach(function(it){
+    if(it.id === id){
+      hit = {
+        id: id, title: it.title, stage: it.stage, custom: true, detail: it.detail || '',
+        badge: normBadgeOne(it.badge) || { text: '自建', tone: 'mute' }
+      };
+    }
+  });
+  if(!hit) return null;
+  var ex = state.dadExtra || {};
+  if((ex.itemNames || {})[id]) hit.title = ex.itemNames[id];
+  if((ex.itemDetails || {})[id]) hit.detail = ex.itemDetails[id];
+  if((ex.itemBadges || {})[id]) hit.badge = ex.itemBadges[id];
+  return hit;
+}
+
+/**
+ * 内置徽章的默认配色：优先 → 红，流程 → 蓝，其余 → 灰（与历史样式一致）。
+ *
+ * @param {string} tag 徽章文案
+ * @returns {string} .badge 的类名
+ */
+function dadTagTone(tag){
+  if(tag === '优先') return 'bad';
+  if(tag === '流程') return 'now';
+  return 'mute';
+}
+
+/** 某分类下的可见项目：按自定义顺序排列，应用改名 / 内容 / 徽章并过滤已删除的内置项目 */
+function dadListFor(stage){
+  var all = [];
+  DAD_TASKS.forEach(function(t){
+    if(t.stage === stage){
+      all.push({ id: t.id, title: t.title, detail: t.detail, custom: false, badge: { text: t.tag, tone: dadTagTone(t.tag) } });
+    }
+  });
+  ((state.dadExtra && state.dadExtra.items) || []).forEach(function(it){
+    if(it.stage === stage){
+      all.push({
+        id: it.id, title: it.title, detail: it.detail || '', custom: true,
+        badge: normBadgeOne(it.badge) || { text: '自建', tone: 'mute' }
+      });
+    }
+  });
+
+  var byId = {};
+  all.forEach(function(t){ byId[t.id] = t; });
+  var ex = state.dadExtra || {};
+  var seq = [];
+  normOrder((ex.itemOrder || {})[stage]).forEach(function(id){ if(byId[id]) seq.push(byId[id]); });
+  all.forEach(function(t){ if(seq.indexOf(t) < 0) seq.push(t); });
+
+  var names = ex.itemNames || {};
+  var details = ex.itemDetails || {};
+  var badges = ex.itemBadges || {};
+  var hidden = ex.hiddenItems || {};
+  var out = [];
+  seq.forEach(function(t){
+    if(hidden[t.id]) return;
+    out.push({
+      id: t.id,
+      title: names[t.id] || t.title,
+      detail: details[t.id] || t.detail,
+      custom: t.custom,
+      badge: badges[t.id] || t.badge
+    });
+  });
+  return out;
+}
+
+/** 爸爸清单进度：只统计可见分类下的可见项目 */
+function dadStats(){
+  var total = 0, done = 0;
+  dadStageItems().forEach(function(g){
+    dadListFor(g.key).forEach(function(t){
+      total++;
+      if(state.dadTasks[t.id]) done++;
+    });
+  });
+  return { total: total, done: done };
+}
+
+/**
+ * 爸爸行动清单：完成进度（右下角胶囊「重置 / 编辑」）+ 按分类分组的勾选清单。
+ * 平时列表只显示勾选框；点「编辑」后出现分类与项目的改 / 删 / 拖动排序，勾选框隐藏。
+ * 分类与项目都支持改名、删除、拖拽排序，自定义内容存在 misc.dadExtra，随整份 state 落库。
+ * 宝宝已出生后只读：不渲染入口与操作按钮。
+ *
+ * @returns {string} 可直接插入页面的 HTML
+ */
+function viewDadTasks(){
+  var st = dadStats();
+  var done = st.done;
+  var total = st.total;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  var ro = babyIsBorn();
+  var edit = listEdit && !ro;
+
+  var html = '<div class="sec-title"><h3>清单</h3>'
+    + (edit ? '<span class="title-acts">'
+             +   '<button class="link" data-act="dad-add-item">＋ 项目</button>'
+             +   '<button class="link" data-act="dad-add-stage">＋ 分类</button>'
+             + '</span>' : '')
+    + '</div>'
+    + '<div class="card" style="margin-bottom:14px">'
     + '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px">'
     +   '<b style="font-size:14px">完成进度</b>'
     +   '<span style="font-size:13px;color:var(--mint)">已办 ' + done + ' / ' + total + ' · ' + pct + '%</span>'
     + '</div>'
     + '<div class="hero-bar" style="background:var(--mint-soft)"><i style="width:' + pct + '%;background:var(--mint)"></i></div>'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">'
-    +   '<span style="font-size:12px;color:var(--ink3)">待产到出生后，陪产爸爸逐条对照</span>'
-    +   (done ? '<button class="btn btn-danger btn-mini" data-act="reset-dad">重置</button>' : '')
+    + '<div class="prog-foot">'
+    +   '<span class="hint" style="margin:0">待产到出生后，陪产爸爸逐条对照</span>'
+    +   (ro ? '' : progActs('reset-dad', edit))
     + '</div>'
     + '</div>';
 
-  var lastStage = '';
-  DAD_TASKS.forEach(function(t){
-    if(t.stage !== lastStage){
-      lastStage = t.stage;
-      html += '<div class="sec-title"><h3>' + esc(t.stage) + '</h3></div>';
+  var stages = dadStageItems();
+  if(!stages.length){
+    return html + emptyCard({
+      title: '还没有清单分类',
+      desc: edit ? '点上面的「＋ 分类」新建一个，再把要做的事逐项加进去'
+                  : '点进度卡上的「编辑」，就能新建分类并逐项添加',
+      action: ro ? null : (edit ? { label: '新建分类', act: 'dad-add-stage' } : { label: '编辑清单', act: 'list-edit' })
+    });
+  }
+
+  html += '<div class="cat-wrap" data-drag-scope="dad-stages">';
+  stages.forEach(function(g){
+    var list = dadListFor(g.key);
+    var hit = list.filter(function(t){ return state.dadTasks[t.id]; }).length;
+    html += '<section class="cat-group" data-drag="1" data-mod="dad" data-kind="stage" data-key="' + esc(g.key) + '">'
+         +  '<div class="bag-cat">'
+         +    '<span class="cat-left"><b>' + esc(g.name) + '</b><small>' + hit + ' / ' + list.length + '</small></span>'
+         +    (edit ? '<span class="cat-ops">'
+                    +   '<button class="icon-btn" data-act="dad-stage-edit" data-stage="' + esc(g.key) + '" title="重命名分类">改</button>'
+                    +   '<button class="icon-btn" data-act="dad-stage-del" data-stage="' + esc(g.key) + '" title="删除分类">删</button>'
+                    +   '<span class="drag-h" data-act="drag-h" data-drag-h title="拖动排序">☰</span>'
+                    + '</span>' : '')
+         +  '</div>'
+         +  '<div class="card" style="margin-bottom:12px;padding-top:6px;padding-bottom:6px">'
+         +    '<div class="list" data-drag-scope="dad-items" data-group="' + esc(g.key) + '">';
+    if(!list.length){
+      html += '<div class="empty" style="padding:16px 0"><p>这个分类下还没有项目'
+           +  (edit ? '，点上面的「＋ 项目」添加' : '，点「编辑」后可以添加') + '</p></div>';
     }
-    var checked = !!state.dadTasks[t.id];
-    html += '<div class="card" data-act="toggle-dad" data-id="' + t.id + '" style="cursor:pointer;margin-bottom:10px">'
-      + '<div class="item">'
-      +   '<span class="dot ' + (checked ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
-      +   '<div class="item-main">'
-      +     '<div class="item-title"><b style="' + (checked ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(t.title) + '</b>'
-      +       '<span class="badge ' + (t.tag === '优先' ? 'bad' : t.tag === '流程' ? 'now' : 'mute') + '">' + esc(t.tag) + '</span></div>'
-      +     '<div class="item-sub">' + esc(t.detail) + '</div>'
-      +   '</div>'
-      +   '<div class="item-ops"><span class="ck' + (checked ? ' on' : '') + '" aria-hidden="true"></span></div>'
-      + '</div>'
-      + '</div>';
+    list.forEach(function(t){
+      var checked = !!state.dadTasks[t.id];
+      html += '<div class="item" data-drag="1" data-mod="dad" data-kind="item" data-key="' + esc(t.id) + '"'
+        +     ' data-group="' + esc(g.key) + '"'
+        +     (edit ? ' style="cursor:default"' : ' data-act="toggle-dad" data-id="' + esc(t.id) + '" style="cursor:pointer"') + '>'
+        +   '<span class="dot ' + (checked ? 'mint' : 'gray') + '" style="margin-top:5px"></span>'
+        +   '<div class="item-main">'
+        +     '<div class="item-title"><b style="' + (checked ? 'color:var(--ink3);text-decoration:line-through' : '') + '">' + esc(t.title) + '</b>'
+        +       badgeHtml(t.badge) + '</div>'
+        +     (t.detail ? '<div class="item-sub">' + esc(t.detail) + '</div>' : '')
+        +   '</div>'
+        +   '<div class="item-ops">'
+        +     (edit ? '<button class="icon-btn" data-act="dad-item-edit" data-id="' + esc(t.id) + '" title="编辑">改</button>'
+                 + '<button class="icon-btn" data-act="dad-item-del" data-id="' + esc(t.id) + '" title="删除">删</button>'
+                 + '<span class="drag-h" data-act="drag-h" data-drag-h title="拖动排序">☰</span>'
+                 : '<span class="ck' + (checked ? ' on' : '') + '" aria-hidden="true"></span>')
+        +   '</div>'
+        + '</div>';
+    });
+    html += '</div></div></section>';
   });
-  html += '<p class="placeholder-note">内容初稿，逐条复核后定稿。医学与安全提示以医生和专业机构意见为准。</p>';
+  html += '</div>';
+  html += '<p class="placeholder-note">内容初稿，逐条复核后定稿。医学与安全提示以医生和专业机构意见为准。'
+       +  '自建的分类与项目、改名与拖动后的顺序都会一起进备份。</p>';
   return html;
 }
 
@@ -824,7 +1230,8 @@ function feeSummary(){
 
 function viewExams(){
   var exams = sortedExams();
-  var g = gestAge(todayStr());
+  /* 已出生：孕期结束，不再按当前孕周高亮产检时间表 */
+  var g = babyIsBorn() ? null : gestAge(todayStr());
   var html = '';
 
   html += '<div class="sec-title"><h3>产检记录</h3>'
@@ -951,20 +1358,42 @@ var tlFilter = 'all';    /* all | lab | weight | exam —— 仅内存，不落�
 var tlQuery = '';
 /* 首屏只展开最近几个月的分组，避免记录变多后一次渲染全部 */
 var tlMonthsShown = 2;
+/* 按日查看：选中某一天后只看这天，空串表示全部日期 */
+var tlDay = '';
 
-/** 顶部计数文案：有筛选或关键词时说“筛出”，否则说“共” */
+/** 顶部计数文案：有筛选、关键词或按日时说“筛出”，否则说“共” */
 function tlCountText(n){
-  return (tlFilter === 'all' && !tlQuery.trim()) ? ('共 ' + n + ' 条') : ('筛出 ' + n + ' 条');
+  return (tlFilter === 'all' && !tlQuery.trim() && !tlDay) ? ('共 ' + n + ' 条') : ('筛出 ' + n + ' 条');
 }
 
-/** 按类型与关键词过滤事件（关键词匹配医院、备注、指标名、数值） */
+/** 按类型、按日与关键词过滤事件（关键词匹配医院、备注、指标名、数值） */
 function tlFiltered(evs){
   var q = tlQuery.trim().toLowerCase();
   return evs.filter(function(ev){
     if(tlFilter !== 'all' && ev.kind !== tlFilter) return false;
+    if(tlDay && ev.date !== tlDay) return false;
     if(!q) return true;
     return String(ev.text || '').toLowerCase().indexOf(q) >= 0;
   });
+}
+
+/**
+ * 按日视图前后翻一天：限制在今天与最早一条记录之间，避免翻进空白日期。
+ *
+ * @param {number} delta 位移天数：-1 前一天 / 1 后一天
+ * @returns {void}
+ */
+function tlShiftDay(delta){
+  var evs = allEvents();
+  var base = tlDay || todayStr();
+  var next = n2d(d2n(base) + delta * DAY);
+  var today = todayStr();
+  var first = evs.length ? String(evs[evs.length - 1].date) : today;
+  if(next > today) next = today;
+  if(next < first) next = first;
+  tlDay = next;
+  render();
+  savePageState('index', { tlDay: tlDay });
 }
 
 function tlItemHtml(ev){
@@ -1013,9 +1442,9 @@ function tlListHtml(){
     cur.items.push(ev);
   });
 
-  /* 首屏只渲染最近两个月；筛选或搜索时结果集通常已经很小，直接全渲染，
+  /* 首屏只渲染最近两个月；筛选、搜索或按日查看时结果集通常已经很小，直接全渲染，
      避免出现「明明搜到了却看不见」的错觉。 */
-  var collapsed = (tlFilter === 'all' && !tlQuery.trim());
+  var collapsed = (tlFilter === 'all' && !tlQuery.trim() && !tlDay);
   var limit = collapsed ? Math.min(groups.length, tlMonthsShown) : groups.length;
   var shownGroups = groups.slice(0, limit);
 
@@ -1079,6 +1508,20 @@ function viewTimeline(){
        +   (tlQuery ? '<button class="tl-search-clear" data-act="tl-clear" aria-label="清空关键词">✕</button>' : '')
        + '</div>';
 
+  /* 按日查看：未选日期时只给一个入口，选中后给前后一天与「全部日期」 */
+  html += '<div class="bday-nav">';
+  if(tlDay){
+    html += '<button class="btn btn-ghost btn-mini" data-act="tl-day-prev">‹ 前一天</button>'
+         +  '<button class="btn btn-ghost btn-mini" data-act="tl-day-pick">' + fmtCN(tlDay)
+         +    ' · ' + fmtWeek(gestAge(tlDay)) + '</button>'
+         +  '<button class="btn btn-ghost btn-mini" data-act="tl-day-next">后一天 ›</button>'
+         +  '<button class="btn btn-ghost btn-mini" data-act="tl-day-clear">全部日期</button>';
+  }else{
+    html += '<span style="font-size:12px;color:var(--ink3)">全部日期</span>'
+         +  '<button class="btn btn-ghost btn-mini" data-act="tl-day-pick">按日查看 ›</button>';
+  }
+  html += '</div>';
+
   html += '<div id="tlList">' + tlListHtml() + '</div>';
   return html;
 }
@@ -1139,6 +1582,8 @@ function openTlActions(kind, id){
 function openRecordForm(kind, id, asCopy){
   var rec = findRecord(kind, id);
   if(!rec) return;
+  /* 「再记一条」等于新增：宝宝已出生时先拦下，长按面板保持原样 */
+  if(asCopy && blockPregWrite()) return;
   closeSheet();
   setTimeout(function(){
     if(kind === 'lab')          asCopy ? openLabForm(null, rec.date)    : openLabForm(rec);
@@ -1403,21 +1848,22 @@ function viewSettings(){
        +   '<div class="set-row"><span class="k">末次月经</span><span class="v">' + (p.lmp || '未填写') + '</span></div>'
        +   '<div class="set-row"><span class="k">预产期</span><span class="v">' + (edd || '未填写') + '</span></div>'
        +   '<div class="set-row"><span class="k">当前孕周</span><span class="v">' + fmtWeek(g) + '</span></div>'
+       /* 宝宝出生后，出生信息也一并记进孕期档案，和孕周、预产期放在同一张卡里 */
+       +   (babyIsBorn()
+            ? '<div class="set-row"><span class="k">宝宝昵称</span><span class="v">'
+              + ((state.baby.nickname ? esc(state.baby.nickname) : '未设置')) + '</span></div>'
+              + '<div class="set-row"><span class="k">出生日期</span><span class="v">'
+              + state.baby.birthDate + '</span></div>'
+              + '<div class="set-row"><span class="k">孕期状态</span><span class="v">宝宝已出生</span></div>'
+            : '')
        +   '<div class="set-row"><span class="k">身高 / 孕前体重</span><span class="v">'
        +      ((p.height ? p.height + ' cm' : '—') + ' / ' + (p.preWeight ? p.preWeight + ' kg' : '—')) + '</span></div>'
        +   '<div class="set-row"><span class="k">所在地区</span><span class="v">'
        +      (regionText(p.province, p.city) ? esc(regionText(p.province, p.city)) : '未填写') + '</span></div>'
        + '</div>';
 
-  html += '<div class="sec-title"><h3>数据</h3></div>';
-  /* 体积统计走原生 stat：照片目录（原图 + 缩略图）、数据库、自动备份分列显示 */
-  var usage = storageUsage();
-  var imgCount = usage.photoCount;
-  var imgSize = fmtSize(usage.photosBytes);
-  var avgSize = imgCount ? fmtSize(Math.round(usage.photosBytes / imgCount)) : '—';
-  var feeSum = feeSummary();
-
-  /* 备份新鲜度：从没导出过、或距上次导出超过 30 天时温和提醒（有记录才提示） */
+  /* 备份新鲜度：从没导出过、或距上次导出超过 30 天时温和提醒（有记录才提示）
+     提醒卡放在「数据」标题上方，与下面的统计卡分开，避免挤在标题和卡片之间 */
   var lastExportAt = (state.backupMeta && +state.backupMeta.lastExportAt) || 0;
   var recCount = state.labs.length + state.weights.length + state.exams.length + (state.logs || []).length;
   var sinceDays = lastExportAt ? Math.floor((Date.now() - lastExportAt) / DAY) : -1;
@@ -1428,6 +1874,14 @@ function viewSettings(){
          +   '<button class="btn btn-primary btn-block" data-act="export-json">立即备份</button>'
          + '</div>';
   }
+
+  html += '<div class="sec-title"><h3>数据</h3></div>';
+  /* 体积统计走原生 stat：照片目录（原图 + 缩略图）、数据库、自动备份分列显示 */
+  var usage = storageUsage();
+  var imgCount = usage.photoCount;
+  var imgSize = fmtSize(usage.photosBytes);
+  var avgSize = imgCount ? fmtSize(Math.round(usage.photosBytes / imgCount)) : '—';
+  var feeSum = feeSummary();
 
   html += '<div class="card">'
        +   '<div class="set-row"><span class="k">血值记录</span><span class="v">' + state.labs.length + ' 条</span></div>'
@@ -1458,6 +1912,32 @@ function viewSettings(){
        +     (lastExportAt ? '上次备份：' + new Date(lastExportAt).toLocaleDateString('zh-CN') + '。' : '')
        +   '</p>'
        + '</div>';
+
+  /* --- 宝贝档案（二期）：孕 28 周起就显示，便于提前建档；已填过出生日期的始终保留入口 ---
+     数据与宝贝页共用同一份 state，页面在 baby.html --- */
+  var babyBirth = (state.baby && state.baby.birthDate) || '';
+  var babyNick = (state.baby && state.baby.nickname) || '';
+  var babyCount = (state.baby && state.baby.records) ? state.baby.records.length : 0;
+  var showBabyProfile = !!(g && g.w >= 28) || !!babyBirth;
+
+  if(showBabyProfile){
+    html += '<div class="sec-title" style="align-items:center"><h3>宝贝档案</h3></div>';
+    html += '<div class="card">'
+         +   '<div class="set-row"><span class="k">昵称</span><span class="v">'
+         +     (babyNick ? esc(babyNick) : '未设置') + '</span></div>'
+         +   '<div class="set-row"><span class="k">出生日期</span><span class="v">'
+         +     (babyBirth || '未设置') + '</span></div>'
+         +   '<div class="set-row"><span class="k">出生后记录</span><span class="v">'
+         +     (babyCount ? babyCount + ' 条' : '暂无') + '</span></div>'
+         +   '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="set-baby-birth">'
+         +     (babyBirth ? '修改宝贝档案' : '设置宝贝档案') + '</button>'
+         +   '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="goto-baby">'
+         +     '进入出生后记录</button>'
+         +   '<p class="placeholder-note" style="margin-top:10px">'
+         +     '孕 28 周起这里就会出现；昵称选填、出生日期必填，两页都能改；'
+         +     '出生后记录（喂养、睡眠、大小便、黄疸、身长体重、疫苗）在单独的页面，与孕期数据共用同一份备份。</p>'
+         + '</div>';
+  }
 
   /* 自动备份：每周一份轻量快照，存本机私有目录，可一键恢复 */
   html += '<div class="sec-title"><h3>自动备份</h3></div>';
@@ -1542,15 +2022,9 @@ function sortedExams(){
   });
 }
 
-/* 事件流缓存：血值 / 产检 / 体重 / 感受合成一次很贵（字符串转义 + 参考范围判定），
-   首页最近记录、时间线列表、各处计数都会取同一份，缓存后只在数据变更时失效。
+/* 事件流缓存：缓存本体与失效函数放在公共层（30-core.js），
+   因为 saveState 在宝宝页也会调用，不能依赖本产物里的定义。
    注意：调用方一律只读，不要就地 sort / splice 返回的数组。 */
-var _evCache = null;
-
-/** 数据变更后清空事件流缓存（saveState 会调用） */
-function invalidateEventsCache(){
-  _evCache = null;
-}
 
 /** 合并血值与产检成统一事件流（倒序） */
 function allEvents(){
@@ -1758,17 +2232,14 @@ function buildExamSummaryModel(){
     };
   }
 
-  /* 台账：按日期正序；超过上限保留最近的 30 条，其余折叠成一行说明。
+  /* 台账：按日期倒序（最近的排最上面，与指标明细、指标记录页一致）；
+     超过上限保留最近 30 条，更早的折叠成一行说明。
      费用合计按全部记录累计，不随展示条数变化。 */
   var feeTotal = 0;
   examsDesc.forEach(function(e){ feeTotal += num(e.fee) || 0; });
-  var examsAsc = examsDesc.slice().reverse();
-  var hidden = 0;
-  if(examsAsc.length > ES_MAX_EXAMS){
-    hidden = examsAsc.length - ES_MAX_EXAMS;
-    examsAsc = examsAsc.slice(hidden);
-  }
-  var exams = examsAsc.map(function(e){
+  var shown = examsDesc.slice(0, ES_MAX_EXAMS);
+  var hidden = examsDesc.length - shown.length;
+  var exams = shown.map(function(e){
     return {
       date: e.date,
       w: fmtWeek(gestAge(e.date)),
@@ -1865,7 +2336,7 @@ function esMeasure(d){
 }
 
 /**
- * 逻辑高上限保护：超 6000 px 时先砍照片区，再截断最旧的台账，最后合并最旧的指标组。
+ * 逻辑高上限保护：超 6000 px 时先砍照片区，再从尾部（最旧）截断台账，最后合并最旧的指标组。
  * 目的只有一个——不让过大的画布把 toDataURL 拖死或抛错。
  * @param {Object} d 模型（就地修改）
  * @returns {void}
@@ -1873,7 +2344,7 @@ function esMeasure(d){
 function esFitHeight(d){
   while(esMeasure(d) > ES_MAX_H && d.photos.length) d.photos.pop();
   while(esMeasure(d) > ES_MAX_H && d.exams.length > 1){
-    d.exams.shift();
+    d.exams.pop();          /* 台账是倒序，尾部即最旧的一条 */
     d.examsHidden++;
   }
   while(esMeasure(d) > ES_MAX_H && d.labs.length > 1) d.labs.pop();
@@ -2313,9 +2784,9 @@ function buildBirthSheetModel(){
   var h = state.hospitalCard || {};
   var bag = bagProgress();
 
-  /* 未备清单：按「证件 → 妈妈 → 宝宝 → 其他」顺序，最多 12 条 */
+  /* 未备清单：按分类当前顺序，最多 12 条 */
   var pending = [];
-  BAG_CATS.forEach(function(c){
+  bagCatList().forEach(function(c){
     bagListFor(c.k).forEach(function(it){
       if(!state.deliveryBag.checked[it.id]) pending.push(it.name);
     });
@@ -2323,7 +2794,7 @@ function buildBirthSheetModel(){
   var pendingTotal = pending.length;
   if(pending.length > BS_MAX_PENDING) pending = pending.slice(0, BS_MAX_PENDING);
 
-  var cats = BAG_CATS.map(function(c){
+  var cats = bagCatList().map(function(c){
     var list = bagListFor(c.k);
     var done = list.filter(function(it){ return state.deliveryBag.checked[it.id]; }).length;
     return { name: c.name, done: done, total: list.length };
@@ -3187,43 +3658,302 @@ function openHospitalForm(){
 }
 
 /* ==================================================================
-   9.6 表单：待产包自定义条目
+   9.6 表单：待产包 / 爸爸清单的自定义、编辑与徽章
    ================================================================== */
-/** 待产包添加时的当前分类（弹层内交互用） */
+/** 待产包新增时的分类键（弹层内交互用） */
 var bagCat = 'doc';
+/** 项目表单里当前选中的徽章样式（弹层内交互用，不落库） */
+var itemTone = 'mute';
 
-/** 添加自定义待产包物品：名称 + 分类 */
-function openBagForm(){
-  bagCat = 'doc';
+/**
+ * 徽章样式选择器：五个颜色 chip，选中的样式即时生效。
+ *
+ * @returns {string} 可选样式按钮组 HTML
+ */
+function badgeToneSeg(){
   var seg = '<div class="bag-seg">';
-  BAG_CATS.forEach(function(c){
-    seg += '<button type="button" data-act="bag-cat" data-v="' + c.k + '" class="' + (c.k === bagCat ? 'on' : '') + '">' + c.name + '</button>';
+  BADGE_TONES.forEach(function(t){
+    seg += '<button type="button" data-act="badge-tone" data-v="' + t.v + '"'
+        +  ' class="badge-pick' + (t.v === itemTone ? ' on' : '') + '">'
+        +  '<span class="badge ' + t.v + '">' + t.label + '</span></button>';
   });
-  seg += '</div>';
+  return seg + '</div>';
+}
 
-  var body = ''
-    + '<div class="field"><label class="req">物品名称</label>'
-    +   '<input class="input" id="bagName" maxlength="20" placeholder="如：吸奶器"></div>'
-    + '<div class="field"><label>放到哪个分类</label>' + seg + '</div>'
-    + '<p class="hint">自定义条目会一起进备份；预设条目不可删除，没勾选也不影响使用。</p>';
+/**
+ * 通用改名弹层：分类的重命名 / 新建共用，点保存立即落库（实时生效）。
+ *
+ * @param {string} title 弹层标题
+ * @param {string} label 输入框标题
+ * @param {string} value 当前名称，新建时传空串
+ * @param {number} max 允许的最大长度
+ * @param {Function} onSave 写入数据的回调，返回 false 表示校验未通过、不关闭弹层
+ * @returns {void}
+ */
+function openRenameForm(title, label, value, max, onSave){
+  var body = '<div class="field"><label class="req">' + esc(label) + '</label>'
+    +   '<input class="input" id="renameInput" maxlength="' + max + '" value="' + esc(value) + '"'
+    +     ' placeholder="输入新的名称"></div>'
+    + '<p class="hint">保存后立即生效，并随其他数据一起落库。</p>';
 
-  openSheet('添加待产包物品', body,
-    '<button class="btn btn-primary btn-block" data-act="save-bag">添加</button>');
+  openSheet(title, body,
+    '<button class="btn btn-primary btn-block" data-act="save-rename">保存</button>');
 
   sheetSubmit = function(){
-    var name = $('#bagName').value.trim();
-    if(!name){ toast('请输入物品名称'); return false; }
-    var dup = false;
-    BAG_CATS.forEach(function(c){
-      bagListFor(c.k).forEach(function(it){ if(it.name === name) dup = true; });
-    });
-    if(dup){ toast('清单里已经有这一项了'); return false; }
-    state.deliveryBag.custom.push({ id: 'bag-custom-' + uid(), name: name, cat: bagCat });
+    var v = $('#renameInput').value.trim();
+    if(!v){ toast('名称不能为空'); return false; }
+    if(onSave(v) === false) return false;
     saveState();
     render();
-    toast('已添加');
+    toast('已保存');
     return true;
   };
+}
+
+/**
+ * 待产包物品表单：新增与修改共用。
+ * 配置项统一为「名称 / 内容 / 徽章文案 / 徽章样式」，新增时再多一个分类选择。
+ *
+ * @param {string} [id] 传 id 为修改，不传为新增
+ * @returns {void}
+ */
+function openBagItemForm(id){
+  var cur = id ? bagItemRaw(id) : null;
+  if(id && !cur) return;
+
+  var cats = bagCatList();
+  if(!id && !cats.length){ toast('请先新建一个分类'); return; }
+
+  itemTone = (cur && cur.badge && cur.badge.tone) || 'mute';
+  bagCat = cur ? cur.cat : cats[0].k;
+
+  var seg = '';
+  if(!id){
+    seg = '<div class="bag-seg">';
+    cats.forEach(function(c){
+      seg += '<button type="button" data-act="bag-cat" data-v="' + esc(c.k) + '" class="'
+          +  (c.k === bagCat ? 'on' : '') + '">' + esc(c.name) + '</button>';
+    });
+    seg += '</div>';
+  }
+
+  var body = ''
+    + '<div class="field"><label class="req">项目名称</label>'
+    +   '<input class="input" id="itemName" maxlength="20" value="' + esc(cur ? cur.name : '') + '"'
+    +     ' placeholder="如：吸奶器"></div>'
+    + '<div class="field"><label>项目内容（选填）</label>'
+    +   '<input class="input" id="itemContent" maxlength="80" value="' + esc(cur ? cur.content : '') + '"'
+    +     ' placeholder="如：电动双边，记得带充电线"></div>'
+    + (id ? '' : '<div class="field"><label>放到哪个分类</label>' + seg + '</div>')
+    + '<div class="field"><label>徽章文案（选填）</label>'
+    +   '<input class="input" id="itemBadge" maxlength="6"'
+    +     ' value="' + esc(cur && cur.badge ? cur.badge.text : '') + '" placeholder="如：必备"></div>'
+    + '<div class="field"><label>徽章样式</label>' + badgeToneSeg() + '</div>'
+    + '<p class="hint">徽章显示在名称右侧，留空就不显示；保存后立即落库。</p>';
+
+  openSheet(id ? '修改待产包物品' : '添加待产包物品', body,
+    '<button class="btn btn-primary btn-block" data-act="save-bag">保存</button>');
+
+  sheetSubmit = function(){
+    var name = $('#itemName').value.trim();
+    if(!name){ toast('请输入项目名称'); return false; }
+    var content = $('#itemContent').value.trim();
+    var badgeText = $('#itemBadge').value.trim();
+    var badge = badgeText ? { text: badgeText, tone: itemTone } : null;
+    var db = state.deliveryBag;
+
+    var dup = false;
+    bagListFor(id ? cur.cat : bagCat).forEach(function(it){
+      if(it.id !== id && it.name === name) dup = true;
+    });
+    if(dup){ toast('清单里已经有这一项了'); return false; }
+
+    if(!id){
+      db.custom.push({ id: 'bag-custom-' + uid(), name: name, cat: bagCat, content: content, badge: badge });
+    }else if(cur.custom){
+      db.custom.forEach(function(it){
+        if(it.id !== id) return;
+        it.name = name;
+        it.content = content;
+        it.badge = badge;
+      });
+    }else{
+      /* 内置条目只存覆盖值，原预设数据不动 */
+      db.itemNames[id] = name;
+      if(content) db.itemDetails[id] = content;
+      else delete db.itemDetails[id];
+      if(badge) db.itemBadges[id] = badge;
+      else delete db.itemBadges[id];
+    }
+    saveState();
+    render();
+    toast('已保存');
+    return true;
+  };
+}
+
+/**
+ * 新建待产包分类：只填分类名，建好后可在该分类下添加条目。
+ *
+ * @returns {void}
+ */
+function openBagCatForm(){
+  openRenameForm('新建待产包分类', '分类名称', '', 12, function(v){
+    var dup = false;
+    bagCatsAll().forEach(function(c){ if(c.name === v) dup = true; });
+    if(dup){ toast('已经有这个分类了'); return false; }
+    state.deliveryBag.cats.push({ k: 'bag-cat-' + uid(), name: v });
+  });
+}
+
+/**
+ * 重命名待产包分类：内置分类只存改名覆盖，自建分类直接改名字。
+ *
+ * @param {string} k 分类键
+ * @returns {void}
+ */
+function openBagCatEditForm(k){
+  var c = bagCatRaw(k);
+  if(!c) return;
+  openRenameForm('重命名分类', '分类名称', c.name, 12, function(v){
+    var dup = false;
+    bagCatsAll().forEach(function(x){ if(x.k !== k && x.name === v) dup = true; });
+    if(dup){ toast('已经有这个分类了'); return false; }
+    if(c.builtin) state.deliveryBag.catNames[k] = v;
+    else state.deliveryBag.cats.forEach(function(x){ if(x.k === k) x.name = v; });
+  });
+}
+
+/* ---------------- 爸爸清单：分类与项目 ---------------- */
+/** 添加项目时选中的分类键（弹层内交互用） */
+var dadStagePick = '';
+
+/**
+ * 爸爸清单项目表单：新增与修改共用。
+ * 配置项统一为「名称 / 内容 / 徽章文案 / 徽章样式」，新增时再多一个分类选择。
+ *
+ * @param {string} [id] 传 id 为修改，不传为新增
+ * @returns {void}
+ */
+function openDadItemForm(id){
+  var cur = id ? dadItemRaw(id) : null;
+  if(id && !cur) return;
+
+  var stages = dadStageItems();
+  if(!id && !stages.length){ toast('请先新建一个分类'); return; }
+
+  itemTone = (cur && cur.badge && cur.badge.tone) || 'mute';
+  dadStagePick = cur ? cur.stage : stages[0].key;
+
+  var seg = '';
+  if(!id){
+    seg = '<div class="bag-seg">';
+    stages.forEach(function(g){
+      seg += '<button type="button" data-act="dad-stage-pick" data-v="' + esc(g.key) + '"'
+          +  ' class="' + (g.key === dadStagePick ? 'on' : '') + '">' + esc(g.name) + '</button>';
+    });
+    seg += '</div>';
+  }
+
+  var body = ''
+    + '<div class="field"><label class="req">项目名称</label>'
+    +   '<input class="input" id="itemName" maxlength="40" value="' + esc(cur ? cur.title : '') + '"'
+    +     ' placeholder="如：记住产房在几楼"></div>'
+    + '<div class="field"><label>项目内容（选填）</label>'
+    +   '<input class="input" id="itemContent" maxlength="80" value="' + esc(cur ? cur.detail : '') + '"'
+    +     ' placeholder="如：产房在 3 楼东侧，进电梯左转"></div>'
+    + (id ? '' : '<div class="field"><label>放到哪个分类</label>' + seg + '</div>')
+    + '<div class="field"><label>徽章文案（选填）</label>'
+    +   '<input class="input" id="itemBadge" maxlength="6"'
+    +     ' value="' + esc(cur && cur.badge ? cur.badge.text : '') + '" placeholder="如：优先"></div>'
+    + '<div class="field"><label>徽章样式</label>' + badgeToneSeg() + '</div>'
+    + '<p class="hint">徽章显示在名称右侧，留空就不显示；保存后立即落库，内置项目只存覆盖值。</p>';
+
+  openSheet(id ? '修改清单项目' : '添加爸爸清单项目', body,
+    '<button class="btn btn-primary btn-block" data-act="save-dad-item">保存</button>');
+
+  sheetSubmit = function(){
+    var title = $('#itemName').value.trim();
+    if(!title){ toast('请输入项目名称'); return false; }
+    var detail = $('#itemContent').value.trim();
+    var badgeText = $('#itemBadge').value.trim();
+    var badge = badgeText ? { text: badgeText, tone: itemTone } : null;
+
+    var dup = false;
+    dadListFor(id ? cur.stage : dadStagePick).forEach(function(it){
+      if(it.id !== id && it.title === title) dup = true;
+    });
+    if(dup){ toast('这个分类里已经有这一项了'); return false; }
+
+    if(!state.dadExtra) state.dadExtra = normalizeDadExtra(null);
+    var ex = state.dadExtra;
+
+    if(!id){
+      ex.items.push({ id: 'dad-custom-' + uid(), title: title, stage: dadStagePick, detail: detail, badge: badge });
+    }else if(cur.custom){
+      ex.items.forEach(function(it){
+        if(it.id !== id) return;
+        it.title = title;
+        it.detail = detail;
+        it.badge = badge;
+      });
+    }else{
+      ex.itemNames[id] = title;
+      if(detail) ex.itemDetails[id] = detail;
+      else delete ex.itemDetails[id];
+      if(badge) ex.itemBadges[id] = badge;
+      else delete ex.itemBadges[id];
+    }
+    saveState();
+    render();
+    toast('已保存');
+    return true;
+  };
+}
+
+/**
+ * 新建爸爸清单分类：只填一个分类名，建好后可在该分类下添加项目。
+ *
+ * @returns {void}
+ */
+function openDadStageForm(){
+  openRenameForm('新建爸爸清单分类', '分类名称', '', 12, function(v){
+    var dup = false;
+    dadStageItems().forEach(function(g){ if(g.name === v) dup = true; });
+    if(dup){ toast('已经有这个分类了'); return false; }
+    if(!state.dadExtra) state.dadExtra = normalizeDadExtra(null);
+    state.dadExtra.stages.push(v);
+  });
+}
+
+/**
+ * 重命名爸爸清单分类：内置分类只存改名覆盖；
+ * 自建分类的键就是名称，改名时把项目、排序一起迁到新键。
+ *
+ * @param {string} key 分类键
+ * @returns {void}
+ */
+function openDadStageEditForm(key){
+  var g = dadStageRaw(key);
+  if(!g) return;
+  openRenameForm('重命名分类', '分类名称', g.name, 12, function(v){
+    var dup = false;
+    dadStageItems().forEach(function(x){ if(x.key !== key && x.name === v) dup = true; });
+    if(dup){ toast('已经有这个分类了'); return false; }
+    var ex = state.dadExtra || (state.dadExtra = normalizeDadExtra(null));
+    if(g.builtin){
+      ex.stageNames[key] = v;
+      return;
+    }
+    ex.stages = (ex.stages || []).map(function(s){ return s === key ? v : s; });
+    ex.items.forEach(function(it){ if(it.stage === key) it.stage = v; });
+    ex.stageOrder = (ex.stageOrder || []).map(function(s){ return s === key ? v : s; });
+    if(ex.itemOrder[key]){
+      ex.itemOrder[v] = ex.itemOrder[key];
+      delete ex.itemOrder[key];
+    }
+    delete ex.stageNames[key];
+  });
 }
 
 /* ==================================================================
@@ -3366,6 +4096,8 @@ function viewFeelingPane(){
 function openFeelingForm(dateStr){
   var date = dateStr || todayStr();
   var exist = feelingOf(date);
+  /* 宝宝已出生：身体感受整体冻结，新建与编辑都不再放行 */
+  if(blockPregWrite(exist ? PREG_FROZEN_TIP : '')) return;
   var p = exist ? feelingPayload(exist) : {};
   feelPick = {};
   FEEL_FIELDS.forEach(function(f){ feelPick[f.k] = p[f.k] || 0; });
@@ -3418,6 +4150,9 @@ function openFeelingForm(dateStr){
     var payload = { note: note };
     FEEL_FIELDS.forEach(function(f){ if(feelPick[f.k]) payload[f.k] = feelPick[f.k]; });
 
+    /* 宝宝已出生：身体感受整体冻结，提交前同样拦一次 */
+    if(blockPregWrite(exist ? PREG_FROZEN_TIP : '')) return false;
+
     if(exist){
       patchLog({
         id: exist.id, kind: 'feeling', date: d,
@@ -3438,6 +4173,8 @@ function openFeelingForm(dateStr){
    ================================================================== */
 function openLabForm(lab, presetDate){
   var isEdit = !!lab;
+  /* 宝宝已出生：孕期记录整体冻结，新建与编辑都不再放行 */
+  if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return;
   var d = lab ? lab : { date: presetDate || todayStr(), hcg:'', prog:'', note:'' };
 
   /* 新建时上次数值只进 placeholder 与提示，绝不预填——旧值被当成新值保存是这类功能最大的坑 */
@@ -3471,6 +4208,8 @@ function openLabForm(lab, presetDate){
     '<button class="btn btn-primary btn-block" data-act="save-lab">' + (isEdit ? '保存修改' : '保存记录') + '</button>');
 
   sheetSubmit = function(){
+    /* 提交前再挡一次：冻结后新建与编辑都不允许落库 */
+    if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return false;
     var date = $('#labDate').value;
     var hcg = $('#labHcg').value.trim();
     var prog = $('#labProg').value.trim();
@@ -3531,6 +4270,8 @@ function weightGainHintHtml(dateStr){
 
 function openWeightForm(w, presetDate){
   var isEdit = !!w;
+  /* 宝宝已出生：孕期记录整体冻结，新建与编辑都不再放行 */
+  if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return;
   var d = w || { date: presetDate || todayStr(), kg:'', note:'' };
 
   /* 新建时上次体重只进 placeholder 与提示，不预填数值 */
@@ -3563,6 +4304,8 @@ function openWeightForm(w, presetDate){
     + (isEdit ? '保存修改' : '保存记录') + '</button>');
 
   sheetSubmit = function(){
+    /* 提交前再挡一次：冻结后新建与编辑都不允许落库 */
+    if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return false;
     var date = $('#wDate').value;
     var kg = $('#wKg').value.trim();
 
@@ -3613,6 +4356,8 @@ function itemRowHtml(it){
  */
 function openExamForm(exam, presetType, presetDate, copySource){
   var isEdit = !!exam;
+  /* 宝宝已出生：孕期记录整体冻结，新建、编辑与「再记一条」都不再放行 */
+  if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return;
   var type = isEdit ? exam.type : (copySource ? copySource.type : (presetType || 'us1'));
   var d = exam || (copySource
         ? { date: todayStr(), hospital: copySource.hospital, result: 'ok',
@@ -3716,6 +4461,8 @@ function openExamForm(exam, presetType, presetDate, copySource){
   renderShotList();
 
   sheetSubmit = function(){
+    /* 提交前再挡一次：冻结后新建与编辑都不允许落库 */
+    if(blockPregWrite(isEdit ? PREG_FROZEN_TIP : '')) return false;
     var date = $('#exDate').value;
     if(!date){ toast('请选择检查日期'); return false; }
 
@@ -3998,30 +4745,7 @@ function daysAgoText(date){
 }
 
 /* ---------- 检查项模板（misc.examTpl；原生侧包成 {list:[...]}） ---------- */
-
-/**
- * 模板归一化：只保留有项目名的指标，最多 20 个模板、每个最多 20 项。
- * @param {Array} raw 来自数据库或备份的原始数组
- * @returns {Array} [{id, name, items:[{n,u}], updated}]
- */
-function normalizeExamTemplates(raw){
-  var out = [];
-  if(!Array.isArray(raw)) return out;
-  raw.forEach(function(t){
-    if(!t || out.length >= 20) return;
-    var name = String(t.name == null ? '' : t.name).trim();
-    if(!name) return;
-    var items = [];
-    (Array.isArray(t.items) ? t.items : []).forEach(function(i){
-      var n = String((i && i.n) || '').trim();
-      if(!n || items.length >= 20) return;
-      items.push({ n: n, u: String((i && i.u) || '').trim() });
-    });
-    if(!items.length) return;
-    out.push({ id: t.id || uid(), name: name, items: items, updated: +t.updated || 0 });
-  });
-  return out;
-}
+/* 归一化函数 normalizeExamTemplates 放在公共层（30-core.js），因为 loadState 要用到它 */
 
 function findExamTpl(id){
   var list = state.examTpl || [];
@@ -4168,6 +4892,8 @@ var archiveShots = [];   // [{im, date, type}]
 var ARCHIVE_LIMIT = 9;
 
 function openArchiveSheet(){
+  /* 批量归档每张照片都会生成一条产检记录：宝宝已出生时同样不再放行 */
+  if(blockPregWrite()) return;
   archiveShots = [];
   openSheet('批量归档照片',
     '<p class="hint" style="margin-top:0">一次选多张报告照片（最多 ' + ARCHIVE_LIMIT + ' 张），每张生成一条产检记录；'
@@ -4232,6 +4958,7 @@ function handleArchiveFiles(files){
 /** 批量落库：日期从各自行读回（用户可能在日历里改过），其余字段留空 */
 function saveArchive(){
   if(!archiveShots.length){ toast('先选择照片'); return; }
+  if(blockPregWrite()) return;
   archiveShots.forEach(function(s, i){
     var dateEl = document.getElementById('arDate' + i);
     state.exams.push({
@@ -4264,6 +4991,7 @@ document.addEventListener('input', function(e){
   if(!e.target || e.target.id !== 'tlSearch') return;
   tlQuery = e.target.value;
   tlMonthsShown = 2;
+  savePageState('index', { tlQuery: tlQuery });
   var box = $('#tlList');
   if(box) box.innerHTML = tlListHtml();
   var cnt = $('#tlCount');
@@ -4357,7 +5085,10 @@ var ACTS = {
     currentTab = el.dataset.tab;
     /* 入口可指定待产页分段：爸爸清单卡片始终进「爸爸清单」，不沿用上次停留的分段 */
     if(el.dataset.pane) birthPane = el.dataset.pane;
+    exitListEdit();            /* 换页即退出清单编辑态，有改动先落库 */
     render();
+    /* 切 Tab 立即落盘：force-stop 冷启动时不会触发 pagehide，只能靠这里记住 */
+    savePageState('index', { tab: currentTab, birthPane: birthPane, scrollY: 0 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
@@ -4376,14 +5107,17 @@ var ACTS = {
       closeSheet();
       birthPane = 'bag';
       currentTab = 'birth';
+      exitListEdit();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     else toast('该功能正在开发中');
   },
 
-  /* ---- 待产包：勾选 / 添加 / 分类 / 删除 ---- */
+  /* ---- 待产包：勾选 / 添加 / 分类 / 改名 / 删除 / 重置 ---- */
   'bag-toggle': function(el){
+    /* 宝宝已出生：待产包清单只读 */
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     var id = el.dataset.id;
     if(!id) return;
     var checked = state.deliveryBag.checked;
@@ -4393,7 +5127,26 @@ var ACTS = {
     render();
   },
   'bag-add': function(){
-    openBagForm();
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openBagItemForm();
+  },
+  /* 进度卡上的编辑 / 完成开关：编辑态才出分类与项目的改 / 删 / 拖动排序 */
+  'list-edit': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    if(listEdit){
+      /* 点「完成」：把编辑期间改过的顺序一次性落库，再重绘 */
+      listEdit = false;
+      if(listDirty){ saveState(); listDirty = false; }
+      render();
+      toast('已保存');
+      return;
+    }
+    listEdit = true;
+    render();
+  },
+  'bag-add-cat': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openBagCatForm();
   },
   'bag-cat': function(el){
     bagCat = el.dataset.v || 'doc';
@@ -4401,22 +5154,78 @@ var ACTS = {
       b.classList.toggle('on', b.dataset.v === bagCat);
     });
   },
+  'badge-tone': function(el){
+    itemTone = el.dataset.v || 'mute';
+    $$('.badge-pick', $('#sheetBody')).forEach(function(b){
+      b.classList.toggle('on', b.dataset.v === itemTone);
+    });
+  },
   'save-bag': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
   },
-  'bag-del': function(el){
-    var id = el.dataset.id;
-    var target = null;
-    (state.deliveryBag.custom || []).forEach(function(x){ if(x.id === id) target = x; });
-    if(!target) return;
-    confirmSheet('删除待产包物品',
-      '「' + esc(target.name) + '」会从清单里移除，且无法恢复。',
+  'bag-cat-edit': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openBagCatEditForm(el.dataset.k || '');
+  },
+  'bag-item-edit': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openBagItemForm(el.dataset.id || '');
+  },
+  'bag-cat-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    var k = el.dataset.k || '';
+    var c = bagCatRaw(k);
+    if(!c) return;
+    var list = bagListFor(k);
+    confirmSheet('删除待产包分类',
+      '「' + esc(c.name) + '」分类' + (list.length ? '和其中的 ' + list.length + ' 个物品' : '') + '会一起移除，且无法恢复。',
       '删除', function(){
-        state.deliveryBag.custom = state.deliveryBag.custom.filter(function(x){ return x.id !== id; });
-        delete state.deliveryBag.checked[id];
+        var db = state.deliveryBag;
+        if(c.builtin) db.hiddenCats[k] = true;
+        else db.cats = (db.cats || []).filter(function(x){ return x.k !== k; });
+        db.custom = (db.custom || []).filter(function(x){ return x.cat !== k; });
+        BAG_PRESETS.forEach(function(it){ if(it.cat === k) delete db.checked[it.id]; });
+        list.forEach(function(it){ delete db.checked[it.id]; });
+        db.catOrder = (db.catOrder || []).filter(function(x){ return x !== k; });
+        delete db.itemOrder[k];
+        delete db.catNames[k];
+        saveState();
+        render();
+        toast('已删除分类');
+      }, true);
+  },
+  'bag-item-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    var id = el.dataset.id || '';
+    var it = bagItemRaw(id);
+    if(!it) return;
+    confirmSheet('删除待产包物品',
+      '「' + esc(it.name) + '」会从清单里移除，且无法恢复。',
+      '删除', function(){
+        var db = state.deliveryBag;
+        if(it.custom) db.custom = (db.custom || []).filter(function(x){ return x.id !== id; });
+        else db.hiddenItems[id] = true;
+        delete db.checked[id];
+        Object.keys(db.itemOrder || {}).forEach(function(c){
+          db.itemOrder[c] = db.itemOrder[c].filter(function(x){ return x !== id; });
+          if(!db.itemOrder[c].length) delete db.itemOrder[c];
+        });
         saveState();
         render();
         toast('已删除');
+      }, true);
+  },
+  'reset-bag': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    confirmSheet('重置待产包',
+      '会清空全部勾选、自定义物品与分类、改名和拖动排序，回到最初的内置清单，且无法恢复。',
+      '确定重置', function(){
+        state.deliveryBag = normalizeDeliveryBag(null);
+        listDirty = false;
+        saveState();
+        render();
+        toast('已重置');
       }, true);
   },
 
@@ -4461,6 +5270,8 @@ var ACTS = {
     var d = todayStr();
     var list = Array.isArray(days[d]) ? days[d].slice() : [];
     var i = list.indexOf(sid);
+    /* 宝宝已出生：补剂打卡整体冻结，新增与取消都不再放行 */
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     if(i >= 0) list.splice(i, 1);
     else list.push(sid);
     if(list.length) days[d] = list;
@@ -4485,6 +5296,7 @@ var ACTS = {
     refreshSupplementSheet();
   },
   'sup-add': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     var inp = $('#supName');
     var name = inp ? inp.value.trim() : '';
     if(!name){ toast('请输入补剂名称'); return; }
@@ -4500,6 +5312,7 @@ var ACTS = {
     render();
   },
   'sup-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     var sid = el.dataset.id;
     var items = state.supplements.items;
     var target = null;
@@ -4535,9 +5348,11 @@ var ACTS = {
       b.classList.toggle('on', b.dataset.v === tlFilter);
     });
     renderTlList();
+    savePageState('index', { tlFilter: tlFilter });
   },
   'tl-clear': function(){
     tlQuery = '';
+    savePageState('index', { tlQuery: '' });
     tlMonthsShown = 2;
     var inp = $('#tlSearch');
     if(inp) inp.value = '';
@@ -4550,16 +5365,33 @@ var ACTS = {
     if(inp) inp.focus();
   },
   'tl-reset': function(){
-    /* 空态里的一键重置：清关键词并回到「全部」类型 */
+    /* 空态里的一键重置：清关键词、按日与类型筛选，回到「全部」 */
     tlFilter = 'all';
     tlQuery = '';
+    tlDay = '';
     tlMonthsShown = 2;
     var inp = $('#tlSearch');
     if(inp) inp.value = '';
     $$('.tl-chip').forEach(function(b){
       b.classList.toggle('on', b.dataset.v === 'all');
     });
-    renderTlList();
+    render();
+    savePageState('index', { tlFilter: 'all', tlQuery: '', tlDay: '' });
+  },
+  /* 按日查看：选日期 / 前后一天 / 回到全部日期 */
+  'tl-day-pick': function(){
+    openDatePicker(tlDay || todayStr(), function(v){
+      tlDay = v;
+      render();
+      savePageState('index', { tlDay: tlDay });
+    });
+  },
+  'tl-day-prev': function(){ tlShiftDay(-1); },
+  'tl-day-next': function(){ tlShiftDay(1); },
+  'tl-day-clear': function(){
+    tlDay = '';
+    render();
+    savePageState('index', { tlDay: '' });
   },
   /* 展开更早：每次多放 3 个月，放下为止 */
   'tl-more': function(){
@@ -4654,10 +5486,13 @@ var ACTS = {
 
   /* ---- 档案 ---- */
   'edit-profile': function(){
+    /* 宝宝已出生：孕期档案只读 */
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     closeSheet();
     setTimeout(openProfileForm, 120);
   },
   'save-profile': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
   },
 
@@ -4791,12 +5626,14 @@ var ACTS = {
     metricPane = el.dataset.pane || 'lab';
     currentTab = 'metrics';
     render();
+    savePageState('index', { tab: 'metrics', metricPane: metricPane });
     if(!wasMetrics) window.scrollTo({ top: 0, behavior: 'smooth' });
   },
   'goto-weight': function(){
     metricPane = 'weight';
     currentTab = 'metrics';
     render();
+    savePageState('index', { tab: 'metrics', metricPane: 'weight' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
   /* ---- 关键指标：切换指标（只重绘页面，保持当前滚动位置） ---- */
@@ -4865,12 +5702,15 @@ var ACTS = {
     applyExamTplAction(el.dataset.kind, el.dataset.id);
   },
   'exam-tpl-save-open': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     openExamTplSave();
   },
   'exam-tpl-save': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     saveExamTplFromForm();
   },
   'exam-tpl-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     deleteExamTpl(el.dataset.id);
   },
   'archive-open': function(){
@@ -5052,17 +5892,27 @@ var ACTS = {
     setTimeout(function(){ $('#fileInput').click(); }, 180);
   },
 
-  /* ---- 设置：清空 ---- */
+  /* ---- 设置：清空（孕期数据 + 宝贝档案一起清） ---- */
   'clear-all': function(){
     confirmSheet('清空数据',
-      '会删除所有血值、体重、产检记录、补剂打卡、待产包勾选、身体感受与报告照片，且无法恢复。医院信息、档案与自定义补剂/待产包条目会保留。建议先导出备份。',
+      '会完整清除本机上的孕期数据：档案（昵称 / 末次月经 / 预产期 / 身高体重 / 地区）、血值、体重、产检记录与报告照片、下次复查、补剂打卡、待产包、身体感受、爸爸清单、医院信息与检查项模板；'
+      + '同时清除宝贝档案与出生后记录（出生日期、喂养、睡眠、大小便、黄疸、身长体重、疫苗），且无法恢复。建议先导出备份。',
       '确认清空', function(){
+        state.profile = { name:'', lmp:'', edd:'', height:'', preWeight:'', province:'', city:'' };
         state.labs = [];
         state.weights = [];
         state.exams = [];
         state.followUps = {};
-        state.supplements.days = {};
-        state.deliveryBag.checked = {};
+        state.dadTasks = {};
+        state.dadExtra = normalizeDadExtra(null);
+        state.birthGuide = {};
+        state.examTpl = [];
+        /* 补剂、待产包、医院卡回到首次使用时的空状态 */
+        state.supplements = normalizeSupplements(null);
+        state.deliveryBag = normalizeDeliveryBag(null);
+        state.hospitalCard = normalizeHospitalCard(null);
+        /* 宝贝档案：出生日期与六类流水一并清空 */
+        state.baby = normalizeBaby(null);
         replaceLogsState([]);
         saveState();
         render();
@@ -5082,7 +5932,9 @@ var ACTS = {
   /* ---- 待产页分段 ---- */
   'birth-pane': function(el){
     birthPane = el.dataset.pane || 'dad';
+    exitListEdit();            /* 换分段即退出清单编辑态，有改动先落库 */
     render();
+    savePageState('index', { birthPane: birthPane });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
@@ -5091,22 +5943,107 @@ var ACTS = {
     birthPane = 'hospital';
     currentTab = 'birth';
     render();
+    savePageState('index', { tab: 'birth', birthPane: 'hospital' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
   'edit-hospital': function(){
+    /* 宝宝已出生：医院信息只读 */
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     openHospitalForm();
   },
   'save-hospital': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
   },
 
   /* ---- 爸爸清单 ---- */
   'toggle-dad': function(el){
+    /* 宝宝已出生：爸爸清单只读 */
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
     var key = el.dataset.id;
     if(state.dadTasks[key]) delete state.dadTasks[key];
     else state.dadTasks[key] = true;
     saveState();
     render();
+  },
+  'dad-add-item': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openDadItemForm();
+  },  'dad-add-stage': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openDadStageForm();
+  },
+  'dad-stage-pick': function(el){
+    dadStagePick = el.dataset.v || dadStagePick;
+    var box = el.parentNode;
+    $$('button', box).forEach(function(b){ b.classList.toggle('on', b === el); });
+  },
+  'save-dad-item': function(){
+    if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
+  },
+  'save-dad-stage': function(){
+    if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
+  },
+  /* 改名 / 新建分类共用同一个保存动作 */
+  'save-rename': function(){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    if(typeof sheetSubmit === 'function' && sheetSubmit() !== false) closeSheet();
+  },
+  /* 拖拽把手的占位动作：点一下不勾选，只用于起手拖动 */
+  'drag-h': function(){},
+  'dad-item-edit': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openDadItemForm(el.dataset.id || '');
+  },
+  'dad-item-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    var id = el.dataset.id || '';
+    var target = dadItemRaw(id);
+    if(!target) return;
+    confirmSheet('删除清单项目',
+      '「' + esc(target.title) + '」会从清单里移除，且无法恢复。',
+      '删除', function(){
+        var ex = state.dadExtra;
+        if(target.custom) ex.items = (ex.items || []).filter(function(it){ return it.id !== id; });
+        else ex.hiddenItems[id] = true;
+        delete state.dadTasks[id];
+        Object.keys(ex.itemOrder || {}).forEach(function(stage){
+          ex.itemOrder[stage] = ex.itemOrder[stage].filter(function(x){ return x !== id; });
+          if(!ex.itemOrder[stage].length) delete ex.itemOrder[stage];
+        });
+        saveState();
+        render();
+        toast('已删除');
+      }, true);
+  },
+  'dad-stage-edit': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    openDadStageEditForm(el.dataset.stage || '');
+  },
+  'dad-stage-del': function(el){
+    if(blockPregWrite(PREG_FROZEN_TIP)) return;
+    var stage = el.dataset.stage || '';
+    var g = dadStageRaw(stage);
+    if(!g) return;
+    var list = dadListFor(stage);
+    confirmSheet('删除清单分类',
+      '「' + esc(g.name) + '」分类' + (list.length ? '和其中的 ' + list.length + ' 个项目' : '') + '会一起移除，且无法恢复。',
+      '删除', function(){
+        var ex = state.dadExtra;
+        if(g.builtin){
+          ex.hiddenStages[stage] = true;
+        }else{
+          ex.stages = (ex.stages || []).filter(function(s){ return s !== stage; });
+          ex.items = (ex.items || []).filter(function(it){ return it.stage !== stage; });
+        }
+        list.forEach(function(it){ delete state.dadTasks[it.id]; });
+        ex.stageOrder = (ex.stageOrder || []).filter(function(s){ return s !== stage; });
+        delete ex.itemOrder[stage];
+        delete ex.stageNames[stage];
+        saveState();
+        render();
+        toast('已删除分类');
+      }, true);
   },
   'reset-dad': function(){
     openSheet(
@@ -5116,6 +6053,7 @@ var ACTS = {
     );
     sheetSubmit = function(){
       state.dadTasks = {};
+      listDirty = false;
       saveState();
       closeSheet();
       render();
@@ -5123,16 +6061,264 @@ var ACTS = {
     };
   },
 
+  /* ---- 出生后记录（二期）：切到独立页面，替换式跳转不堆历史栈 ---- */
+  'goto-baby': function(){
+    /* 没填出生日期就不放行：宝贝页没有出生天数与周期，进去也是空页 */
+    var birth = (state.baby && state.baby.birthDate) || '';
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(birth)){
+      toast('请先设置宝贝出生日期');
+      return;
+    }
+    /* 从孕期页进来一律落「今天」：上一次在宝宝页停在设置 / 趋势也不沿用 */
+    savePageState('baby', { tab: 'today', scrollY: 0 });
+    /* 记住下次冷启动直接进宝宝页，再替换式跳转 */
+    setStartPage('baby');
+    location.replace('baby.html');
+  },
+  /* 孕期页也能直接填写 / 修改宝贝档案（昵称选填、出生日期必填），与宝贝页共用同一份 state */
+  'set-baby-birth': function(){
+    var cur  = (state.baby && state.baby.birthDate) || '';
+    /* 昵称还没填时，先从孕期昵称里取「妈」字前的字符（小满妈妈 → 小满）作为默认值 */
+    var nick = (state.baby && state.baby.nickname) || babyNickFromProfile();
+    var body = '<div class="field"><label>昵称（选填）</label>'
+             +   '<input class="input" id="pbNickname" maxlength="10" placeholder="如 小宝"'
+             +     ' value="' + esc(nick) + '"></div>'
+             +   '<div class="field"><label class="req">出生日期</label>'
+             +     '<input class="input pick-field" id="pbBirthDate" readonly placeholder="点击选择日期"'
+             +       ' value="' + esc(cur) + '" data-act="pick-date" data-target="pbBirthDate"></div>'
+             +   '<p class="hint" style="margin-top:2px">出生日期必填，用来算日龄与月龄；'
+             +     '昵称已按孕期昵称自动带出，可不填或自行修改。</p>';
+
+    openSheet('宝贝档案', body,
+      '<button class="btn btn-primary btn-block" data-act="save-baby-profile">保存</button>');
+  },
+  /* 保存孕期页的宝贝档案表单：日期为空或晚于今天都不放行 */
+  'save-baby-profile': function(){
+    var v = $('#pbBirthDate').value;
+    if(!v){ toast('请选择出生日期'); return; }
+    if(v > todayStr()){ toast('出生日期不能晚于今天'); return; }
+
+    if(!state.baby) state.baby = normalizeBaby(null);
+    state.baby.nickname = ($('#pbNickname').value || '').trim().slice(0, 10);
+    state.baby.birthDate = v;
+    saveState();
+    closeSheet();
+    render();
+    toast('已保存宝贝档案');
+  },
+
   /* ---- 示例数据 ---- */
   'load-demo': function(){
     loadDemo();
+  },
+  'demo-load': function(el){
+    var mode = el.dataset.mode === 'baby' ? 'baby' : 'preg';
+    closeSheet();
+    /* 已有宝贝档案时先确认：载入示例会替换原有出生日期与出生后记录 */
+    if(mode === 'baby' && babyIsBorn()){
+      setTimeout(function(){
+        confirmSheet('替换宝贝档案', '当前已有宝贝档案与出生后记录，载入示例会替换它们，确定吗？', '替换', function(){
+          demoApply('baby');
+        });
+      }, 160);
+      return;
+    }
+    setTimeout(function(){ demoApply(mode); }, 160);
   }
 };
+
+/* ==================================================================
+   14.1 清单拖拽排序
+   —— 待产包 / 爸爸清单的分类与条目都可上下拖动换序。
+      触屏与鼠标统一走指针事件自行实现，不使用 HTML5 原生 draggable：
+      拖动过程中把整行直接搬进目标槽位（DOM 顺序即结果），松手后按顺序落库。
+   ================================================================== */
+var dgTarget = null;     /* { el, scope, active, startX, startY } 当前拖拽候选 / 进行中的行 */
+var dgTouchAt = 0;       /* 最近一次触屏时间，用于忽略浏览器补发的鼠标事件 */
+var dgJustEnded = 0;     /* 拖拽结束时间，用于吞掉紧跟着的那次 click */
+
+/**
+ * 命中拖拽把手：只有把手能起手拖动，避免点选条目时误触换序。
+ *
+ * @param {Element} node 事件目标
+ * @returns {Element|null} 可拖拽的行元素；没命中返回 null
+ */
+function dgRowOf(node){
+  if(!node || !node.closest) return null;
+  var h = node.closest('[data-drag-h]');
+  if(!h) return null;
+  return h.closest('[data-drag]');
+}
+
+/**
+ * 同一容器内可拖拽的行（容器即 data-drag-scope 元素，行是它的直接子元素）。
+ *
+ * @param {Element} scope 拖拽容器
+ * @returns {Array<Element>} 行元素数组，顺序即当前展示顺序
+ */
+function dgRows(scope){
+  var out = [];
+  if(!scope) return out;
+  var kids = scope.children;
+  for(var i = 0; i < kids.length; i++){
+    if(kids[i].hasAttribute('data-drag')) out.push(kids[i]);
+  }
+  return out;
+}
+
+/**
+ * 准备拖拽：记下起手位置，移动超过阈值后才真正开始拖。
+ *
+ * @param {Element} row 被按住的行
+ * @param {number} x 指针横坐标
+ * @param {number} y 指针纵坐标
+ * @returns {void}
+ */
+function dgPrepare(row, x, y){
+  dgTarget = null;
+  if(!row) return;
+  /* 宝宝已出生：孕期数据冻结，清单一律只读 */
+  if(blockPregWrite(PREG_FROZEN_TIP)) return;
+  var scope = row.parentNode;
+  if(!scope || !scope.hasAttribute('data-drag-scope')) return;
+  dgTarget = { el: row, scope: scope, active: false, startX: x, startY: y };
+}
+
+/**
+ * 真正进入拖动：加高亮样式并锁住页面滚动与文本选择。
+ *
+ * @returns {void}
+ */
+function dgActivate(){
+  if(!dgTarget) return;
+  dgTarget.active = true;
+  dgTarget.el.classList.add('dragging');
+  document.body.classList.add('dg-on');
+}
+
+/**
+ * 按指针位置把行搬到目标槽位：越过某行中线就换到它前面，落到末尾则追加。
+ *
+ * @param {number} y 指针纵坐标
+ * @returns {void}
+ */
+function dgMoveTo(y){
+  if(!dgTarget || !dgTarget.active) return;
+  var el = dgTarget.el;
+  var rows = dgRows(dgTarget.scope).filter(function(n){ return n !== el; });
+  var next = null;
+  for(var i = 0; i < rows.length; i++){
+    var r = rows[i].getBoundingClientRect();
+    if(y < r.top + r.height / 2){ next = rows[i]; break; }
+  }
+  if(next){
+    if(el.nextSibling !== next) dgTarget.scope.insertBefore(el, next);
+  }else if(dgTarget.scope.lastElementChild !== el){
+    dgTarget.scope.appendChild(el);
+  }
+}
+
+/**
+ * 松手落库：按容器里的实际顺序写回排序字段并保存。
+ *
+ * @param {boolean} save 是否写回数据；取消传 false，只还原样式
+ * @returns {void}
+ */
+function dgEnd(save){
+  var t = dgTarget;
+  dgTarget = null;
+  if(!t) return;
+  t.el.classList.remove('dragging');
+  document.body.classList.remove('dg-on');
+  if(!t.active) return;
+  dgJustEnded = Date.now();
+  if(!save) return;
+
+  var keys = dgRows(t.scope).map(function(n){ return n.getAttribute('data-key') || ''; })
+    .filter(function(k){ return !!k; });
+  if(dgApplyOrder(t.el.getAttribute('data-mod'), t.el.getAttribute('data-kind'),
+      t.el.getAttribute('data-group'), keys) === false) return;
+  /* 拖动只改内存里的顺序，不立即重绘；点「完成」（或离开编辑态）时整体落库一次 */
+  listDirty = true;
+  toast('顺序已调整，点「完成」保存');
+}
+
+/**
+ * 把新的顺序写回对应的数据字段。
+ *
+ * @param {string} mod 模块：'bag' | 'dad'
+ * @param {string} kind 层级：'cat' / 'stage' 为分类，'item' 为条目
+ * @param {string|null} group 条目所属分类键（分类层级忽略）
+ * @param {Array<string>} keys 新的顺序（分类键或条目 id）
+ * @returns {boolean} 写入成功返回 true
+ */
+function dgApplyOrder(mod, kind, group, keys){
+  if(!keys.length) return false;
+  if(mod === 'bag'){
+    var db = state.deliveryBag;
+    if(kind === 'cat') db.catOrder = keys.slice();
+    else if(group) db.itemOrder[group] = keys.slice();
+    else return false;
+    return true;
+  }
+  if(mod === 'dad'){
+    var ex = state.dadExtra;
+    if(kind === 'stage') ex.stageOrder = keys.slice();
+    else if(group) ex.itemOrder[group] = keys.slice();
+    else return false;
+    return true;
+  }
+  return false;
+}
+
+/* 触屏：把手按下 → 移动过阈值后开始拖动 → 松手落库 */
+document.addEventListener('touchstart', function(e){
+  dgTouchAt = Date.now();
+  var t = e.touches && e.touches[0];
+  if(!t) return;
+  var row = dgRowOf(e.target);
+  if(row) dgPrepare(row, t.clientX, t.clientY);
+}, { passive: true });
+
+document.addEventListener('touchmove', function(e){
+  if(!dgTarget) return;
+  var t = e.touches && e.touches[0];
+  if(!t) return;
+  if(!dgTarget.active){
+    if(Math.abs(t.clientX - dgTarget.startX) < 6 && Math.abs(t.clientY - dgTarget.startY) < 6) return;
+    dgActivate();
+  }
+  e.preventDefault();          /* 拖动中不让页面跟着滚动 */
+  dgMoveTo(t.clientY);
+}, { passive: false });
+
+document.addEventListener('touchend', function(){ dgEnd(true); }, { passive: true });
+document.addEventListener('touchcancel', function(){ dgEnd(false); }, { passive: true });
+
+/* 鼠标：与触屏同一套逻辑，桌面预览与调试时使用 */
+document.addEventListener('mousedown', function(e){
+  if(e.button !== 0) return;
+  if(Date.now() - dgTouchAt < 900) return;   /* 触屏后浏览器补发的鼠标事件，忽略 */
+  var row = dgRowOf(e.target);
+  if(row) dgPrepare(row, e.clientX, e.clientY);
+});
+document.addEventListener('mousemove', function(e){
+  if(!dgTarget) return;
+  if(!dgTarget.active){
+    if(Math.abs(e.clientX - dgTarget.startX) < 4 && Math.abs(e.clientY - dgTarget.startY) < 4) return;
+    dgActivate();
+  }
+  e.preventDefault();
+  dgMoveTo(e.clientY);
+});
+document.addEventListener('mouseup', function(){ dgEnd(true); });
 
 /* ---- 统一的点击分发：认领 data-act，查表执行 ---- */
 document.addEventListener('click', function(e){
   /* 长按触发后，手指抬起时 WebView 会补发一次 click（常落在刚弹出的遮罩上），直接忽略 */
   if(lpFiredAt && Date.now() - lpFiredAt < 450){ lpFiredAt = 0; return; }
+  /* 拖拽刚结束同理：吞掉这次 click，避免顺带把条目勾上 */
+  if(dgJustEnded && Date.now() - dgJustEnded < 450){ dgJustEnded = 0; return; }
   var el = e.target.closest('[data-act]');
   if(!el) return;
   var fn = ACTS[el.dataset.act];
@@ -5180,8 +6366,25 @@ document.addEventListener('keydown', function(e){
 /* ==================================================================
    15. 启动
    ================================================================== */
+/* 恢复上次停留的 Tab / 分段 / 筛选 / 搜索词（本机界面状态，不进备份） */
+var _pgState = loadPageState('index');
+if(_pgState.tab === 'home' || _pgState.tab === 'metrics' || _pgState.tab === 'exams'
+   || _pgState.tab === 'timeline' || _pgState.tab === 'birth' || _pgState.tab === 'settings'){
+  currentTab = _pgState.tab;
+}
+if(typeof _pgState.metricPane === 'string') metricPane = _pgState.metricPane;
+if(typeof _pgState.birthPane === 'string')  birthPane  = _pgState.birthPane;
+if(typeof _pgState.tlFilter === 'string')  tlFilter   = _pgState.tlFilter;
+if(typeof _pgState.tlQuery === 'string')   tlQuery    = _pgState.tlQuery;
+if(typeof _pgState.tlDay === 'string')     tlDay      = _pgState.tlDay;
+
 applyFontLevel();
 render();
+
+/* 首帧稳定后再回到上次的滚动位置 */
+if(+_pgState.scrollY > 0){
+  setTimeout(function(){ window.scrollTo(0, +_pgState.scrollY || 0); }, 90);
+}
 
 /* 图表交互在渲染后延迟绑定（此时 canvas 已插入 DOM） */
 var _origRender = render;
@@ -5194,6 +6397,19 @@ render = function(){
     }, 60);
   }
 };
+
+/* 滚动停止 / 切页 / 页面隐藏时记录当前界面状态 */
+bindPageState('index', function(){
+  return {
+    tab: currentTab,
+    metricPane: metricPane,
+    birthPane: birthPane,
+    tlFilter: tlFilter,
+    tlQuery: tlQuery,
+    tlDay: tlDay,
+    scrollY: Math.round(window.scrollY || 0)
+  };
+});
 
 /* 首屏稳定后再检查自动备份：满足 7 天且本机有记录才静默补一份 */
 maybeAutoBackup();
