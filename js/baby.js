@@ -1909,6 +1909,39 @@ function openBabyQuickSheet(){
     '<button class="btn btn-ghost btn-block" data-act="close-bsheet">取消</button>');
 }
 
+/**
+ * 供原生层切换宝宝页 Tab：桌面组件点击后由 MainActivity 通过 evaluateJavascript 调用。
+ * 两页各自加载一份脚本，这里的 __openTab 只认宝宝页自己的 Tab。
+ *
+ * @param {string} tab today / trend / vaccine / timeline / settings
+ * @returns {void}
+ */
+window.__openTab = function(tab){
+  if(!tab) return;
+  if(tab !== 'today' && tab !== 'trend' && tab !== 'vaccine'
+     && tab !== 'timeline' && tab !== 'settings') return;
+  if(typeof closeSheet === 'function') closeSheet();
+  babyTab = tab;
+  babyRender();
+  savePageState('baby', { tab: babyTab, scrollY: 0 });
+  window.scrollTo(0, 0);
+};
+
+/**
+ * 供原生层执行宝宝页内的快捷动作：桌面喂养组件点「今日喂养」区直接开录入表单。
+ *
+ * @param {string} action add-feed（喂养录入）
+ * @returns {void}
+ */
+window.__openAction = function(action){
+  if(action !== 'add-feed') return;
+  var p = babyPeriod();
+  if(p && p.over){ toast('出生已超过 6 个月，记录周期已结束'); return; }
+  if(!babyBirthValid()){ openBirthForm(); return; }
+  if(typeof closeSheet === 'function') closeSheet();
+  openFeedForm(null);
+};
+
 /* ---- 动作映射表：键即 data-act 的取值 ---- */
 var BABY_ACTS = {
 

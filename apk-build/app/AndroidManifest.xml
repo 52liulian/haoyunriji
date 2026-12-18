@@ -2,8 +2,8 @@
 <!-- 应用清单：声明包名、版本、图标与主活动 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.liulian.haoyun"
-    android:versionCode="58"
-    android:versionName="1.9.1">
+    android:versionCode="59"
+    android:versionName="1.9.2">
 
     <!-- 相册读取权限：Android 13+ 用 READ_MEDIA_IMAGES，12 及以下用 READ_EXTERNAL_STORAGE。
          小米等国产 ROM 对侧载应用默认不授权，运行时会弹框申请 -->
@@ -79,6 +79,34 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/haoyun_widget_today_info" />
+        </receiver>
+
+        <!-- 桌面组件 · 宝宝喂养（4×2） -->
+        <receiver
+            android:name=".BabyWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label_baby"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/baby_widget_info" />
+        </receiver>
+
+        <!-- 桌面组件 · 宝宝喂养（2×2） -->
+        <receiver
+            android:name=".BabyMiniWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_label_baby_mini"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/baby_widget_mini_info" />
         </receiver>
         <!-- 跨天 / 改时间 / 换时区时刷新组件，避免孕周与日期停在昨天 -->
         <receiver

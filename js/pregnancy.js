@@ -1983,13 +1983,15 @@ function viewSettings(){
     if(ws.pinned){
       html += '<div class="set-row"><span class="k">桌面组件</span><span class="v" style="color:var(--accent)">已添加到桌面</span></div>'
            +  '<p class="placeholder-note" style="margin-top:6px">桌面已显示孕周、距预产期与孕期进度；在 App 里记录后会自动刷新。</p>'
-           +  '<p class="placeholder-note" style="margin-top:4px">还可以再加另外两种：<b>精简孕周（4×1）</b>只占一行，<b>今日打卡（2×2）</b>显示补剂打卡与体重变化。</p>';
+           +  '<p class="placeholder-note" style="margin-top:4px">还可以再加另外四种：<b>精简孕周（4×1）</b>只占一行，<b>今日打卡（2×2）</b>显示补剂打卡与体重变化，<b>宝宝喂养（4×2 / 2×2）</b>显示今日喂养次数与上次喂养。</p>';
     }else{
       html += '<div class="set-row"><span class="k">桌面组件</span><span class="v">未添加</span></div>'
-           +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记」，三种尺寸按需拖到桌面：</p>'
+           +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记 / 宝宝日记」，五种尺寸按需拖到桌面：</p>'
            +  '<p class="placeholder-note" style="margin-top:4px">· <b>孕周（4×2）</b>孕周、距预产期、下次产检与进度<br>'
            +  '· <b>精简孕周（4×1）</b>只占一行，看孕周与进度<br>'
-           +  '· <b>今日打卡（2×2）</b>补剂打卡与体重变化</p>'
+           +  '· <b>今日打卡（2×2）</b>补剂打卡与体重变化<br>'
+           +  '· <b>宝宝喂养（4×2）</b>今日喂养次数、母乳时长与奶量、上次喂养距今多久<br>'
+           +  '· <b>宝宝喂养（2×2）</b>只占一格，看今日喂养次数与上次喂养</p>'
            +  '<p class="placeholder-note" style="margin-top:4px">添加后不用打开 App 也能看到，App 内记录会自动刷新。</p>';
     }
     html += '</div>';

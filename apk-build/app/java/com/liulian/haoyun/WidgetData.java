@@ -23,7 +23,7 @@ import java.util.TimeZone;
  * 桌面组件的共享数据层：一次读库算出所有尺寸组件需要的字段。
  *
  * 设计要点：
- * 1. 三个尺寸（4×2 孕周 / 4×1 精简 / 2×2 今日）共用同一份计算，避免各自重写口径；
+ * 1. 四个尺寸（4×2 孕周 / 4×1 精简 / 2×2 今日 / 4×2 宝宝喂养）共用同一份计算，避免各自重写口径；
  * 2. 孕周、进度、阶段、下次产检的判定规则与页面 src 一一对应，改口径时两边同时改；
  * 3. 只读本应用私有的 haoyun.db，不联网、不需要任何权限。
  */
@@ -96,6 +96,24 @@ final class WidgetData {
     String weight = "";
     String weightGain = "";
 
+    /** 是否填过宝宝出生日期；false 时喂养组件显示空态 */
+    boolean hasBaby = false;
+    /** 宝宝昵称，可为空；组件顶部胶囊优先显示它 */
+    String babyName = "";
+    /** 出生第几天（出生当天为 0），与页面 babyAgeDays() 同口径 */
+    int babyDays = -1;
+    /** 今日喂养汇总：次数 / 母乳分钟 / 瓶喂与配方奶量（ml） */
+    int feedCount = 0;
+    int feedBreastMin = 0;
+    int feedBottleMl = 0;
+    /** 今日睡眠分钟与大小便次数 */
+    int sleepMin = 0;
+    int diaperCount = 0;
+    /** 最近一次喂养：时间文案（今天 08:30 / 昨天 21:30 / 12月16日 21:30）、内容与距现在多久 */
+    String lastFeedWhen = "";
+    String lastFeedDesc = "";
+    String lastFeedAgo = "";
+
     /** 末次月经对应的 UTC 午夜毫秒，用于把产检计划天数换算成日期 */
     private long lmpMs = Long.MIN_VALUE;
 
@@ -133,6 +151,7 @@ final class WidgetData {
             readWeights(db, d);
             readSupplements(db, d);
             readDeliveryBag(db, d);
+            readBaby(db, d);
         } catch (Exception ignored) {
             /* 读库失败：保持空态 */
         } finally {
@@ -157,6 +176,13 @@ final class WidgetData {
                     + "seq INTEGER, id TEXT PRIMARY KEY, date TEXT, kg TEXT, note TEXT, "
                     + "created INTEGER)");
             db.execSQL("CREATE TABLE IF NOT EXISTS misc (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+            /* 出生后记录（二期）：喂养组件要在 App 首次启动前也能读到空表不报错 */
+            db.execSQL("CREATE TABLE IF NOT EXISTS baby_profile ("
+                    + "id INTEGER PRIMARY KEY CHECK(id=1), nickname TEXT, birthDate TEXT)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS baby_records ("
+                    + "seq INTEGER, id TEXT PRIMARY KEY, kind TEXT, date TEXT, time TEXT, "
+                    + "payload TEXT, created INTEGER)");
+
         } catch (Exception ignored) {
             /* 建表失败不阻断，后续查询异常由外层兜底 */
         }
@@ -365,8 +391,268 @@ final class WidgetData {
     }
 
     /**
+     * 宝宝喂养期数据：出生第几天、今日喂养 / 睡眠 / 大小便汇总、最近一次喂养。
+     * 口径与页面 src/31-baby-state.js 的 babyDayStat() 与 babyRecordSummary() 保持一致。
+     *
+     * @param db 已打开的数据库
+     * @param d  待填充的数据快照
+     */
+    private static void readBaby(SQLiteDatabase db, WidgetData d) {
+        String birth = "";
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT nickname,birthDate FROM baby_profile WHERE id=1", null);
+            if (c != null && c.moveToFirst()) {
+                String nick = c.getString(0);
+                d.babyName = nick == null ? "" : nick.trim();
+                birth = c.getString(1) == null ? "" : c.getString(1).trim();
+            }
+        } catch (Exception ignored) {
+            /* 没建档：保持空态 */
+        } finally {
+            if (c != null) {
+                c.close();
+                c = null;
+            }
+        }
+        long birthMs = parseUtcMidnight(birth);
+        if (birthMs == Long.MIN_VALUE) {
+            return;
+        }
+        long days = Math.round((todayLocalDateUtcMidnight() - birthMs) / (double) DAY_MS);
+        if (days < 0) {
+            return;
+        }
+        d.hasBaby = true;
+        d.babyDays = (int) days;
+
+        /* 今日汇总 */
+        try {
+            c = db.rawQuery("SELECT kind,payload FROM baby_records WHERE date=?",
+                    new String[]{todayStr()});
+            while (c != null && c.moveToNext()) {
+                String kind = c.getString(0);
+                if (kind == null) {
+                    continue;
+                }
+                JSONObject p = jsonOf(c.getString(1));
+                if ("feed".equals(kind)) {
+                    d.feedCount++;
+                    String way = p.optString("way", "");
+                    if ("bottle".equals(way) || "formula".equals(way)) {
+                        d.feedBottleMl += (int) Math.round(optNum(p, "ml"));
+                    } else {
+                        d.feedBreastMin += (int) Math.round(optNum(p, "minutes"));
+                    }
+                } else if ("sleep".equals(kind)) {
+                    d.sleepMin += sleepMinutes(p);
+                } else if ("diaper".equals(kind)) {
+                    d.diaperCount += diaperCount(p);
+                }
+            }
+        } catch (Exception ignored) {
+            /* 汇总失败：保持 0 */
+        } finally {
+            if (c != null) {
+                c.close();
+                c = null;
+            }
+        }
+
+        /* 最近一次喂养：有 time 的排前面，同日按时间倒序 */
+        try {
+            c = db.rawQuery("SELECT date,time,payload FROM baby_records WHERE kind='feed' "
+                    + "ORDER BY date DESC, time DESC, created DESC LIMIT 1", null);
+            if (c != null && c.moveToFirst()) {
+                String date = c.getString(0) == null ? "" : c.getString(0).trim();
+                String time = c.getString(1) == null ? "" : c.getString(1).trim();
+                JSONObject p = jsonOf(c.getString(2));
+                d.lastFeedWhen = feedWhenText(date, time);
+                d.lastFeedDesc = feedDescText(p);
+                d.lastFeedAgo = feedAgoText(date, time);
+            }
+        } catch (Exception ignored) {
+            /* 没有喂养记录：保持空 */
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+    }
+
+    /** 解析 payload；空或非法时返回空对象，避免各处判空 */
+    private static JSONObject jsonOf(String s) {
+        try {
+            if (s != null && s.length() > 0) {
+                return new JSONObject(s);
+            }
+        } catch (Exception ignored) {
+            /* 结构异常按空对象处理 */
+        }
+        return new JSONObject();
+    }
+
+    /** 取 JSON 里的数值字段，缺失或非法按 0 */
+    private static double optNum(JSONObject o, String key) {
+        if (o == null) {
+            return 0;
+        }
+        try {
+            return Double.parseDouble(o.optString(key, "").trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * 睡眠时长（分钟）：起止时间都在时按差值算，跨零点补一天；缺一端记 0。
+     *
+     * @param p 记录 payload
+     * @return 分钟数
+     */
+    private static int sleepMinutes(JSONObject p) {
+        Integer s = parseHm(p == null ? "" : p.optString("start", ""));
+        Integer e = parseHm(p == null ? "" : p.optString("end", ""));
+        if (s == null || e == null || s.intValue() == e.intValue()) {
+            return 0;
+        }
+        int diff = e.intValue() - s.intValue();
+        if (diff < 0) {
+            diff += 1440;
+        }
+        return diff;
+    }
+
+    /**
+     * 一条大小便记录折算的次数：小便 + 大便；旧记录只有 count 时回退到它。
+     *
+     * @param p 记录 payload
+     * @return 次数，最少按 1 计
+     */
+    private static int diaperCount(JSONObject p) {
+        if (p == null) {
+            return 1;
+        }
+        int n = (int) Math.round(optNum(p, "pee") + optNum(p, "poop"));
+        if (n > 0) {
+            return n;
+        }
+        int old = (int) Math.round(optNum(p, "count"));
+        return old > 0 ? old : 1;
+    }
+
+    /** 'HH:mm' → 当天分钟数；非法返回 null */
+    private static Integer parseHm(String s) {
+        try {
+            String[] p = s.trim().split(":");
+            if (p.length != 2) {
+                return null;
+            }
+            int h = Integer.parseInt(p[0].trim());
+            int m = Integer.parseInt(p[1].trim());
+            if (h < 0 || h > 23 || m < 0 || m > 59) {
+                return null;
+            }
+            return Integer.valueOf(h * 60 + m);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 最近一次喂养的时间文案：今天 08:30 / 昨天 21:30 / 12月16日 21:30 */
+    private static String feedWhenText(String date, String time) {
+        String day;
+        if (todayStr().equals(date)) {
+            day = "今天";
+        } else if (yesterdayStr().equals(date)) {
+            day = "昨天";
+        } else {
+            day = fmtCn(date);
+        }
+        return time.isEmpty() ? day : (day + " " + time);
+    }
+
+    /** 最近一次喂养的内容：母乳 15 分钟 / 瓶喂 90 ml / 配方奶 90 ml */
+    private static String feedDescText(JSONObject p) {
+        String way = p.optString("way", "");
+        if ("bottle".equals(way) || "formula".equals(way)) {
+            int ml = (int) Math.round(optNum(p, "ml"));
+            String label = "formula".equals(way) ? "配方奶" : "瓶喂";
+            return ml > 0 ? (label + " " + ml + " ml") : label;
+        }
+        int min = (int) Math.round(optNum(p, "minutes"));
+        return min > 0 ? ("母乳 " + min + " 分钟") : "母乳";
+    }
+
+    /** 距上次喂养多久：刚刚 / N 分钟前 / N 小时 M 分前 / N 天前；没填时间时留空 */
+    private static String feedAgoText(String date, String time) {
+        Integer hm = parseHm(time);
+        if (hm == null) {
+            return "";
+        }
+        long dayStart = parseUtcMidnight(date);
+        if (dayStart == Long.MIN_VALUE) {
+            return "";
+        }
+        /* 记录时间是本地时区的「日期 + 时分」，换算成本地毫秒后与当前时间相减 */
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(dayStart);
+        Calendar local = Calendar.getInstance();
+        local.clear();
+        local.set(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH),
+                hm.intValue() / 60, hm.intValue() % 60);
+        long min = Math.round((System.currentTimeMillis() - local.getTimeInMillis()) / 60000.0);
+        if (min <= 0) {
+            return "刚刚";
+        }
+        if (min < 60) {
+            return min + " 分钟前";
+        }
+        if (min < 1440) {
+            long h = min / 60;
+            long rest = min % 60;
+            return h + " 小时" + (rest > 0 ? " " + rest + " 分" : "") + "前";
+        }
+        return (min / 1440) + " 天前";
+    }
+
+    /** 昨天的 'YYYY-MM-DD'（本地时区） */
+    private static String yesterdayStr() {
+        Calendar now = Calendar.getInstance();
+        now.add(Calendar.DAY_OF_MONTH, -1);
+        return now.get(Calendar.YEAR) + "-" + pad(now.get(Calendar.MONTH) + 1)
+                + "-" + pad(now.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /** 'YYYY-MM-DD' → 中文短日期，如 '12月16日'；非法时原样返回 */
+    private static String fmtCn(String s) {
+        try {
+            String[] p = s.split("-");
+            if (p.length != 3) {
+                return s;
+            }
+            return Integer.parseInt(p[1]) + "月" + Integer.parseInt(p[2]) + "日";
+        } catch (Exception e) {
+            return s;
+        }
+    }
+
+    /** 分钟数 → 「8 小时 20 分」；0 分钟返回空串 */
+    static String fmtMinutes(int m) {
+        if (m <= 0) {
+            return "";
+        }
+        int h = m / 60;
+        int rest = m % 60;
+        if (h == 0) {
+            return rest + " 分钟";
+        }
+        return h + " 小时" + (rest > 0 ? " " + rest + " 分" : "");
+    }
+
+    /**
      * 桌面是否已添加任意尺寸的本应用组件。
-     * 三种尺寸分别查询，任一存在即视为「已添加」。
+     * 各尺寸分别查询，任一存在即视为「已添加」。
      *
      * @param context 应用上下文
      * @return true 表示桌面上至少有一个本应用组件
@@ -375,7 +661,9 @@ final class WidgetData {
         try {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             Class<?>[] all = {HaoyunWidgetProvider.class,
-                    HaoyunCompactWidgetProvider.class, HaoyunTodayWidgetProvider.class};
+                    HaoyunCompactWidgetProvider.class, HaoyunTodayWidgetProvider.class,
+                    BabyWidgetProvider.class, BabyMiniWidgetProvider.class};
+
             for (int i = 0; i < all.length; i++) {
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, all[i]));
                 if (ids != null && ids.length > 0) {
@@ -404,6 +692,8 @@ final class WidgetData {
             update(manager, context, HaoyunWidgetProvider.class, data);
             update(manager, context, HaoyunCompactWidgetProvider.class, data);
             update(manager, context, HaoyunTodayWidgetProvider.class, data);
+            update(manager, context, BabyWidgetProvider.class, data);
+            update(manager, context, BabyMiniWidgetProvider.class, data);
         } catch (Exception ignored) {
             /* 组件刷新失败不影响主流程 */
         }
@@ -428,6 +718,10 @@ final class WidgetData {
             android.widget.RemoteViews rv;
             if (provider == HaoyunCompactWidgetProvider.class) {
                 rv = HaoyunCompactWidgetProvider.build(context, data);
+            } else if (provider == BabyWidgetProvider.class) {
+                rv = BabyWidgetProvider.build(context, data);
+            } else if (provider == BabyMiniWidgetProvider.class) {
+                rv = BabyMiniWidgetProvider.build(context, data);
             } else {
                 rv = HaoyunTodayWidgetProvider.build(context, data);
             }
@@ -464,6 +758,29 @@ final class WidgetData {
         if (tab != null && tab.length() > 0) {
             intent.putExtra(MainActivity.EXTRA_TAB, tab);
         }
+        if (action != null && action.length() > 0) {
+            intent.putExtra(MainActivity.EXTRA_ACTION, action);
+        }
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, reqCode, intent, flags);
+    }
+
+    /**
+     * 构造「打开宝宝页」的 PendingIntent：带 page=baby，可再带宝宝页内的快捷动作。
+     *
+     * @param context 应用上下文
+     * @param action  宝宝页动作：add-feed（喂养录入）/ null
+     * @param reqCode 不同点击区域用不同 requestCode，避免互相覆盖
+     * @return 可 setOnClickPendingIntent 的 PendingIntent
+     */
+    static PendingIntent launchBabyIntent(Context context, String action, int reqCode) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra(MainActivity.EXTRA_PAGE, "baby");
+        intent.putExtra(MainActivity.EXTRA_TAB, "today");
         if (action != null && action.length() > 0) {
             intent.putExtra(MainActivity.EXTRA_ACTION, action);
         }

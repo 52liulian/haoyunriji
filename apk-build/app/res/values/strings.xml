@@ -10,4 +10,10 @@
     <!-- 桌面组件 2×2：今日 -->
     <string name="widget_label_today">好孕日记 · 今日打卡</string>
     <string name="widget_desc_today">今日补剂打卡进度与最新体重、较孕前增重</string>
+    <!-- 桌面组件 4×2：宝宝喂养 -->
+    <string name="widget_label_baby">宝宝日记 · 宝宝喂养</string>
+    <string name="widget_desc_baby">今日喂养次数、母乳时长与奶量、上次喂养距今多久</string>
+    <!-- 桌面组件 2×2：宝宝喂养精简版 -->
+    <string name="widget_label_baby_mini">宝宝日记 · 宝宝喂养（2×2）</string>
+    <string name="widget_desc_baby_mini">今日喂养次数、上次喂养内容与距今多久</string>
 </resources>

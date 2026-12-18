@@ -89,6 +89,9 @@ public class MainActivity extends Activity {
     /** 桌面组件点击时带的 Tab 参数名（home / metrics / exams / timeline） */
     static final String EXTRA_TAB = "tab";
 
+    /** 桌面组件点击时指定要打开的页面（baby 表示直接进宝宝页） */
+    static final String EXTRA_PAGE = "page";
+
     /** 桌面组件点击时带的页面内快捷动作参数名（supp / add-weight） */
     static final String EXTRA_ACTION = "action";
 
@@ -97,6 +100,12 @@ public class MainActivity extends Activity {
 
     /** 待应用的快捷动作：与 pendingTab 同机制，页面就绪后再执行 */
     private String pendingAction;
+
+    /** 待切换的页面：宝宝喂养组件点击时要求直接进宝宝页 */
+    private String pendingPage;
+
+    /** 原生桥引用：onNewIntent 里切页要用它判断是否真的填过出生日期 */
+    private AndroidBridge bridge;
 
     /**
      * 从启动 Intent 里取出组件点击的目标 Tab。
@@ -114,10 +123,49 @@ public class MainActivity extends Activity {
         }
         if ("home".equals(tab) || "metrics".equals(tab)
                 || "exams".equals(tab) || "timeline".equals(tab)
-                || "birth".equals(tab)) {
+                || "birth".equals(tab) || "today".equals(tab)
+                || "trend".equals(tab) || "vaccine".equals(tab)) {
             return tab;
         }
         return null;
+    }
+
+    /**
+     * 从启动 Intent 里取出要打开的页面。
+     *
+     * @param intent 启动本 Activity 的 Intent，可为 null
+     * @return "baby" 或 null（其它页面不额外指定）
+     */
+    private String readPageExtra(Intent intent) {
+        if (intent == null) {
+            return null;
+        }
+        return "baby".equals(intent.getStringExtra(EXTRA_PAGE)) ? "baby" : null;
+    }
+
+    /**
+     * 把组件要求的目标页面落地：已在宝宝页就只补 Tab，还在孕期页则整页切过去。
+     * 没填过出生日期时不切（宝宝页只有一张引导卡），退回当前页。
+     *
+     * @return true 表示已经发起整页加载，Tab 与动作要等 onPageFinished 再补
+     */
+    private boolean applyPendingPage() {
+        if (!"baby".equals(pendingPage)) {
+            return false;
+        }
+        pendingPage = null;
+        if (webView == null || bridge == null) {
+            return false;
+        }
+        String url = webView.getUrl();
+        if (url != null && url.contains("baby.html")) {
+            return false;
+        }
+        if (!"baby".equals(bridge.startPage()) && !bridge.hasBabyBirth()) {
+            return false;
+        }
+        webView.loadUrl("file:///android_asset/baby.html");
+        return true;
     }
 
     /**
@@ -167,10 +215,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        /* Activity 已在前台时点桌面组件：切到目标 Tab */
+        /* Activity 已在前台时点桌面组件：先切页面（宝宝喂养组件），再切 Tab，最后执行快捷动作 */
         setIntent(intent);
+        pendingPage = readPageExtra(intent);
         pendingTab = readTabExtra(intent);
         pendingAction = readActionExtra(intent);
+        if (pendingPage != null && applyPendingPage()) {
+            return;   /* 整页切换后由 onPageFinished 补 Tab 与动作 */
+        }
         applyPendingTab();
         applyPendingAction();
     }
@@ -186,7 +238,8 @@ public class MainActivity extends Activity {
             return null;
         }
         String action = intent.getStringExtra(EXTRA_ACTION);
-        if ("supp".equals(action) || "add-weight".equals(action) || "bag".equals(action)) {
+        if ("supp".equals(action) || "add-weight".equals(action) || "bag".equals(action)
+                || "add-feed".equals(action)) {
             return action;
         }
         return null;
@@ -278,7 +331,8 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                /* 页面就绪后补上桌面组件带过来的目标 Tab（冷启动场景） */
+                /* 页面就绪后补上组件带过来的目标页面 / Tab（冷启动场景） */
+                applyPendingPage();
                 applyPendingTab();
                 applyPendingAction();
             }
@@ -288,7 +342,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new ChromeClient());
 
         // 注册原生桥：页面用它触发「另存为」导出备份
-        AndroidBridge bridge = new AndroidBridge();
+        bridge = new AndroidBridge();
         webView.addJavascriptInterface(bridge, "AndroidBridge");
 
         webView.setBackgroundColor(Color.parseColor("#fbf7f6"));
@@ -296,13 +350,17 @@ public class MainActivity extends Activity {
         // 仅在无历史状态时加载入口；有状态时交给 onRestoreInstanceState 恢复，
         // 避免 Activity 重建时重复 loadUrl 把正在编辑的页面冲掉。
         // 冷启动按「上次停留页」直接加载对应 html：不允许先渲染孕期页再用 JS 跳转，会闪屏。
+        // 宝宝喂养组件点击时带 page=baby，填过出生日期就直接进宝宝页。
         if (savedInstanceState == null) {
             String startPage = bridge.startPage();
+            if ("baby".equals(readPageExtra(getIntent())) && bridge.hasBabyBirth()) {
+                startPage = "baby";
+            }
             webView.loadUrl("file:///android_asset/"
                     + ("baby".equals(startPage) ? "baby.html" : "index.html"));
         }
 
-        // 桌面组件点击带来的目标 Tab，页面加载完成后由 onPageFinished 应用
+        // 桌面组件点击带来的目标页面 / Tab，页面加载完成后由 onPageFinished 应用
         pendingTab = readTabExtra(getIntent());
         pendingAction = readActionExtra(getIntent());
 
@@ -1127,6 +1185,37 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "index";
             } finally {
+                if (db != null) {
+                    db.close();
+                }
+            }
+        }
+
+        /**
+         * 是否填过宝宝出生日期。
+         * 桌面喂养组件点击时用它判断能不能直接进宝宝页。
+         *
+         * @return 填过且不为空返回 true
+         */
+        @JavascriptInterface
+        public boolean hasBabyBirth() {
+            SQLiteDatabase db = null;
+            Cursor c = null;
+            try {
+                db = openDb();
+                c = db.rawQuery("SELECT birthDate FROM baby_profile WHERE id=1", null);
+                if (c != null && c.moveToFirst() && c.getString(0) != null
+                        && !c.getString(0).isEmpty()) {
+                    return true;
+                }
+                /* 旧测试包：出生日期只在 misc.baby 里 */
+                return !readMisc(db, "baby").optString("birthDate", "").isEmpty();
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (c != null) {
+                    c.close();
+                }
                 if (db != null) {
                     db.close();
                 }
