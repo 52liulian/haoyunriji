@@ -54,6 +54,23 @@ final class WidgetData {
     /** 检查项 key → 中文名，与页面 EXAM_TYPES 的 label 一致 */
     private static final Map<String, String> TYPE_LABEL = new HashMap<String, String>();
 
+    /**
+     * 0–6 个月疫苗计划：与页面 src/37-data-baby.js 的 BABY_VACCINES 完全一致。
+     * 每行 { key, 名称, 剂次, 建议月龄 }，顺序即接种顺序。
+     */
+    private static final String[][] VACCINES = {
+            {"hepb1", "乙肝疫苗", "第 1 剂", "0"},
+            {"bcg", "卡介苗", "第 1 剂", "0"},
+            {"hepb2", "乙肝疫苗", "第 2 剂", "1"},
+            {"ipv1", "脊灰灭活疫苗", "第 1 剂", "2"},
+            {"ipv2", "脊灰灭活疫苗", "第 2 剂", "3"},
+            {"dtap1", "百白破疫苗", "第 1 剂", "3"},
+            {"bopv3", "脊灰减毒活疫苗", "第 3 剂", "4"},
+            {"dtap2", "百白破疫苗", "第 2 剂", "4"},
+            {"dtap3", "百白破疫苗", "第 3 剂", "5"},
+            {"hepb3", "乙肝疫苗", "第 3 剂", "6"},
+            {"mpsv1", "A 群流脑多糖疫苗", "第 1 剂", "6"}
+    };
     static {
         TYPE_LABEL.put("us1", "早孕B超");
         TYPE_LABEL.put("nt", "NT 检查");
@@ -113,6 +130,15 @@ final class WidgetData {
     String lastFeedWhen = "";
     String lastFeedDesc = "";
     String lastFeedAgo = "";
+
+    /** 下次疫苗：名称、剂次、建议接种日期（yyyy-MM-dd）、距建议日期的文案 */
+    String nextVaccineName = "";
+    String nextVaccineDose = "";
+    String nextVaccineDate = "";
+    String nextVaccineWhen = "";
+    /** 疫苗计划完成数 / 计划总数 */
+    int vaccineDone = 0;
+    int vaccineTotal = 0;
 
     /** 末次月经对应的 UTC 午夜毫秒，用于把产检计划天数换算成日期 */
     private long lmpMs = Long.MIN_VALUE;
@@ -478,6 +504,89 @@ final class WidgetData {
                 c.close();
             }
         }
+
+        readVaccine(db, d, birth);
+    }
+
+    /**
+     * 读疫苗计划进度：按计划顺序取第一剂未记录的，用出生日期 + 建议月龄推算建议接种日期。
+     *
+     * @param db    只读数据库
+     * @param d     数据快照，写入下次疫苗与完成数
+     * @param birth 出生日期（yyyy-MM-dd）
+     */
+    private static void readVaccine(SQLiteDatabase db, WidgetData d, String birth) {
+        Set<String> done = new HashSet<String>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT payload FROM baby_records WHERE kind='vaccine'", null);
+            while (c != null && c.moveToNext()) {
+                String key = jsonOf(c.getString(0)).optString("key", "");
+                if (key.length() > 0) {
+                    done.add(key);
+                }
+            }
+        } catch (Exception ignored) {
+            /* 读不到就当没记录，仍然显示第一剂 */
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+
+        d.vaccineTotal = VACCINES.length;
+        int count = 0;
+        String[] next = null;
+        for (int i = 0; i < VACCINES.length; i++) {
+            if (done.contains(VACCINES[i][0])) {
+                count++;
+            } else if (next == null) {
+                next = VACCINES[i];
+            }
+        }
+        d.vaccineDone = count;
+        if (next == null) {
+            d.nextVaccineName = "疫苗计划已全部完成";
+            d.nextVaccineDose = "";
+            d.nextVaccineDate = "";
+            d.nextVaccineWhen = "";
+            return;
+        }
+
+        d.nextVaccineName = next[1];
+        d.nextVaccineDose = next[2];
+        long birthMs = parseUtcMidnight(birth);
+        if (birthMs == Long.MIN_VALUE) {
+            return;
+        }
+        long due = addMonthsUtc(birthMs, Integer.parseInt(next[3]));
+        d.nextVaccineDate = formatUtcDate(due);
+        long diff = Math.round((due - todayLocalDateUtcMidnight()) / (double) DAY_MS);
+        if (diff > 0) {
+            d.nextVaccineWhen = "还有 " + diff + " 天";
+        } else if (diff == 0) {
+            d.nextVaccineWhen = "今天可以接种";
+        } else {
+            d.nextVaccineWhen = "已晚 " + (-diff) + " 天";
+        }
+    }
+
+    /**
+     * 在 UTC 日期上加月数，返回新的 UTC 午夜毫秒。
+     *
+     * @param ms     起始 UTC 午夜毫秒
+     * @param months 要加的月数，0 表示原样
+     * @return 加完后的 UTC 午夜毫秒
+     */
+    private static long addMonthsUtc(long ms, int months) {
+        Calendar cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        cal.setTimeInMillis(ms);
+        cal.add(Calendar.MONTH, months);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
     }
 
     /** 解析 payload；空或非法时返回空对象，避免各处判空 */
@@ -715,11 +824,17 @@ final class WidgetData {
                 }
                 return;
             }
+            if (provider == BabyWidgetProvider.class) {
+                /* 宝宝 4×2 也有两页轮播，同样按实例构建 */
+                for (int i = 0; i < ids.length; i++) {
+                    manager.updateAppWidget(ids[i],
+                            BabyWidgetProvider.build(context, data, ids[i]));
+                }
+                return;
+            }
             android.widget.RemoteViews rv;
             if (provider == HaoyunCompactWidgetProvider.class) {
                 rv = HaoyunCompactWidgetProvider.build(context, data);
-            } else if (provider == BabyWidgetProvider.class) {
-                rv = BabyWidgetProvider.build(context, data);
             } else if (provider == BabyMiniWidgetProvider.class) {
                 rv = BabyMiniWidgetProvider.build(context, data);
             } else {
@@ -784,6 +899,26 @@ final class WidgetData {
         if (action != null && action.length() > 0) {
             intent.putExtra(MainActivity.EXTRA_ACTION, action);
         }
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, reqCode, intent, flags);
+    }
+
+    /**
+     * 构造「打开宝宝页并停到指定 Tab」的 PendingIntent。
+     *
+     * @param context 应用上下文
+     * @param tab     宝宝页 Tab：today / trend / vaccine / timeline
+     * @param reqCode 不同点击区域用不同 requestCode，避免 PendingIntent 互相覆盖
+     * @return 可 setOnClickPendingIntent 的 PendingIntent
+     */
+    static PendingIntent launchBabyTab(Context context, String tab, int reqCode) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra(MainActivity.EXTRA_PAGE, "baby");
+        intent.putExtra(MainActivity.EXTRA_TAB, tab);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;

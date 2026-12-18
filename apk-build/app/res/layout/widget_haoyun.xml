@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  桌面组件 · 孕周主卡（4×2）：复用概览页头部 hero 的渐变卡面。
-  卡面内用 ViewFlipper 放三页（孕周 / 下次产检 / 待产包），
-  点右上角日期胶囊切换下一页，点页面主体进入 App 对应页面。
+  桌面组件 · 孕周主卡（4×2）：照搬概览页头部 hero 卡面的排版节奏。
+  卡面内用 ViewFlipper 放三页（孕周 / 下次产检 / 待产包），点右上角日期胶囊切换下一页。
+  第 1 页不放「生成孕周卡片」按钮；点页面主体进入 App 对应页面。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wkRoot"
@@ -33,7 +33,7 @@
             android:paddingBottom="2dp"
             android:text="孕中期"
             android:textColor="@color/wk_pill_text"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold"
             android:includeFontPadding="false" />
 
@@ -52,9 +52,9 @@
             android:paddingRight="8dp"
             android:paddingTop="2dp"
             android:paddingBottom="2dp"
-            android:text="12月15日 · 1/3"
+            android:text="12月18日 · 1/3"
             android:textColor="@color/wk_text_muted"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:includeFontPadding="false" />
     </LinearLayout>
 
@@ -64,7 +64,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- 第 1 页：孕周与孕期进度 -->
+        <!-- ============ 第 1 页：孕周（照概览头部） ============ -->
         <LinearLayout
             android:id="@+id/wkPage1"
             android:layout_width="match_parent"
@@ -77,7 +77,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="bottom"
-                android:layout_marginTop="6dp">
+                android:layout_marginTop="10dp">
 
                 <TextView
                     android:id="@+id/wkWeekNum"
@@ -85,7 +85,7 @@
                     android:layout_height="wrap_content"
                     android:text="24"
                     android:textColor="@color/wk_text"
-                    android:textSize="30sp"
+                    android:textSize="46sp"
                     android:textStyle="bold"
                     android:includeFontPadding="false" />
 
@@ -93,11 +93,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginLeft="3dp"
-                    android:layout_marginRight="8dp"
-                    android:paddingBottom="3dp"
+                    android:layout_marginRight="10dp"
+                    android:paddingBottom="5dp"
                     android:text="周"
                     android:textColor="@color/wk_text_unit"
-                    android:textSize="13sp"
+                    android:textSize="16sp"
                     android:includeFontPadding="false" />
 
                 <TextView
@@ -106,7 +106,7 @@
                     android:layout_height="wrap_content"
                     android:text="4"
                     android:textColor="@color/wk_text"
-                    android:textSize="30sp"
+                    android:textSize="46sp"
                     android:textStyle="bold"
                     android:includeFontPadding="false" />
 
@@ -114,10 +114,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginLeft="3dp"
-                    android:paddingBottom="3dp"
+                    android:paddingBottom="5dp"
                     android:text="天"
                     android:textColor="@color/wk_text_unit"
-                    android:textSize="13sp"
+                    android:textSize="16sp"
                     android:includeFontPadding="false" />
             </LinearLayout>
 
@@ -125,10 +125,10 @@
                 android:id="@+id/wkMeta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="6dp"
                 android:text="距预产期还有 108 天 · 预产期 2027-04-02"
                 android:textColor="@color/wk_text_sub"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:includeFontPadding="false" />
@@ -143,7 +143,7 @@
                 android:id="@+id/wkProgress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="6dp"
+                android:layout_height="8dp"
                 android:max="100"
                 android:progress="60"
                 android:progressDrawable="@drawable/widget_progress"
@@ -153,7 +153,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
                 <TextView
@@ -163,7 +163,7 @@
                     android:layout_weight="1"
                     android:text="已孕 172 天"
                     android:textColor="@color/wk_text_muted"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:includeFontPadding="false" />
 
                 <TextView
@@ -172,12 +172,12 @@
                     android:layout_height="wrap_content"
                     android:text="61%"
                     android:textColor="@color/wk_text_muted"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:includeFontPadding="false" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 第 2 页：下次产检 -->
+        <!-- ============ 第 2 页：下次产检 ============ -->
         <LinearLayout
             android:id="@+id/wkPage2"
             android:layout_width="match_parent"
@@ -187,33 +187,55 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:text="下次产检"
                 android:textColor="@color/wk_text_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:includeFontPadding="false" />
 
-            <TextView
-                android:id="@+id/wkExamName"
+            <!-- 检查项目 + 右侧「约 X 周后」同一行 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:text="NT 检查"
-                android:textColor="@color/wk_text"
-                android:textSize="21sp"
-                android:textStyle="bold"
-                android:singleLine="true"
-                android:ellipsize="end"
-                android:includeFontPadding="false" />
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:gravity="bottom">
+
+                <TextView
+                    android:id="@+id/wkExamName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="NT 检查"
+                    android:textColor="@color/wk_text"
+                    android:textSize="28sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/wkExamWhen"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:paddingBottom="5dp"
+                    android:text="约 1 周后"
+                    android:textColor="@color/wk_text_sub"
+                    android:textSize="16sp"
+                    android:singleLine="true"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/wkExamWindow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="11-26 ~ 12-10 · 约 2 周后"
-                android:textColor="@color/wk_text_sub"
-                android:textSize="12sp"
+                android:layout_marginTop="8dp"
+                android:text="11-26 ~ 12-10"
+                android:textColor="@color/wk_text"
+                android:textSize="21sp"
+                android:textStyle="bold"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:includeFontPadding="false" />
@@ -229,11 +251,11 @@
                 android:layout_height="wrap_content"
                 android:text="点击进入产检页 ›"
                 android:textColor="@color/wk_text_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:includeFontPadding="false" />
         </LinearLayout>
 
-        <!-- 第 3 页：待产包 -->
+        <!-- ============ 第 3 页：待产包 ============ -->
         <LinearLayout
             android:id="@+id/wkPage3"
             android:layout_width="match_parent"
@@ -243,16 +265,16 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:text="待产包"
                 android:textColor="@color/wk_text_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:includeFontPadding="false" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal"
                 android:gravity="bottom">
 
@@ -262,7 +284,7 @@
                     android:layout_height="wrap_content"
                     android:text="12/27"
                     android:textColor="@color/wk_text"
-                    android:textSize="26sp"
+                    android:textSize="32sp"
                     android:textStyle="bold"
                     android:includeFontPadding="false" />
 
@@ -272,12 +294,24 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginLeft="8dp"
-                    android:paddingBottom="4dp"
+                    android:paddingBottom="5dp"
                     android:text="已备项目"
                     android:textColor="@color/wk_text_sub"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:includeFontPadding="false" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/wkBagHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="还差 15 项"
+                android:textColor="@color/wk_text_sub"
+                android:textSize="13sp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:includeFontPadding="false" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -289,21 +323,37 @@
                 android:id="@+id/wkBagProgress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="6dp"
+                android:layout_height="8dp"
                 android:max="100"
                 android:progress="44"
                 android:progressDrawable="@drawable/widget_progress"
                 android:progressTint="@null"
                 android:progressBackgroundTint="@null" />
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="点击查看清单 ›"
-                android:textColor="@color/wk_text_muted"
-                android:textSize="11sp"
-                android:includeFontPadding="false" />
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="点击查看清单 ›"
+                    android:textColor="@color/wk_text_muted"
+                    android:textSize="12sp"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/wkBagPct"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="44%"
+                    android:textColor="@color/wk_text_muted"
+                    android:textSize="12sp"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
         </LinearLayout>
     </ViewFlipper>
 

@@ -1987,7 +1987,7 @@ function viewSettings(){
     }else{
       html += '<div class="set-row"><span class="k">桌面组件</span><span class="v">未添加</span></div>'
            +  '<p class="placeholder-note" style="margin-top:6px">长按桌面空白处 → 点「小部件 / 小组件」→ 找到「好孕日记 / 宝宝日记」，五种尺寸按需拖到桌面：</p>'
-           +  '<p class="placeholder-note" style="margin-top:4px">· <b>孕周（4×2）</b>孕周、距预产期、下次产检与进度<br>'
+           +  '<p class="placeholder-note" style="margin-top:4px">· <b>孕周（4×2）</b>孕周、距预产期与进度，点右上角日期切换下次产检 / 待产包<br>'
            +  '· <b>精简孕周（4×1）</b>只占一行，看孕周与进度<br>'
            +  '· <b>今日打卡（2×2）</b>补剂打卡与体重变化<br>'
            +  '· <b>宝宝喂养（4×2）</b>今日喂养次数、母乳时长与奶量、上次喂养距今多久<br>'

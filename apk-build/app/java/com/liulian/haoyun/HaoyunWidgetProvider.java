@@ -12,10 +12,10 @@ import android.view.View;
 import android.widget.RemoteViews;
 
 /**
- * 桌面组件 · 孕周主卡（4×2）：复用概览页头部卡面。
+ * 桌面组件 · 孕周主卡（4×2）：照概览页头部卡面的排版节奏。
  *
  * 卡面用 ViewFlipper 分三页轮播，点右上角日期胶囊切换下一页：
- * 第 1 页 孕周与孕期进度，第 2 页 下次产检，第 3 页 待产包进度。
+ * 第 1 页 孕周与孕期进度（不放「生成孕周卡片」按钮），第 2 页 下次产检，第 3 页 待产包进度。
  * 点页面主体分别进入 App 的概览 / 产检 / 待产页面。
  * 轮播页状态按 appWidgetId 存在 SharedPreferences 里，只当纯 UI 状态用。
  */
@@ -151,8 +151,11 @@ public class HaoyunWidgetProvider extends AppWidgetProvider {
             rv.setProgressBar(R.id.wkProgress, 100, 0, false);
             rv.setTextViewText(R.id.wkExamName, "填写档案后自动推算");
             rv.setTextViewText(R.id.wkExamWindow, "");
+            rv.setTextViewText(R.id.wkExamWhen, "");
             rv.setTextViewText(R.id.wkBagNum, "0/" + d.bagTotal);
             rv.setTextViewText(R.id.wkBagLabel, "待产包");
+            rv.setTextViewText(R.id.wkBagHint, "打开 App 查看清单");
+            rv.setTextViewText(R.id.wkBagPct, "");
             rv.setProgressBar(R.id.wkBagProgress, 100, 0, false);
             return rv;
         }
@@ -176,25 +179,31 @@ public class HaoyunWidgetProvider extends AppWidgetProvider {
         rv.setTextViewText(R.id.wkDays, "已孕 " + d.days + " 天");
         rv.setTextViewText(R.id.wkPct, d.pct + "%");
 
-        /* 第 2 页：下次产检 */
+        /* 第 2 页：下次产检——名称放大，窗口与「约 N 周后」分两行，底部留跳转提示 */
         if (d.nextExam.isEmpty()) {
             rv.setTextViewText(R.id.wkExamName, "产检计划已全部完成");
             rv.setTextViewText(R.id.wkExamWindow, "");
+            rv.setTextViewText(R.id.wkExamWhen, "");
         } else {
             rv.setTextViewText(R.id.wkExamName, d.nextExam);
-            String window = d.examWindow.isEmpty() ? "" : (d.examWindow + " · ");
-            rv.setTextViewText(R.id.wkExamWindow, window + d.nextExamWhen);
+            rv.setTextViewText(R.id.wkExamWindow, d.examWindow);
+            rv.setTextViewText(R.id.wkExamWhen, d.nextExamWhen);
         }
 
-        /* 第 3 页：待产包 */
+        /* 第 3 页：待产包——已备 / 总数放大，附还差多少与进度条 */
         if (d.bagTotal > 0) {
             rv.setTextViewText(R.id.wkBagNum, d.bagDone + "/" + d.bagTotal);
             rv.setTextViewText(R.id.wkBagLabel, "已备项目");
-            rv.setProgressBar(R.id.wkBagProgress, 100,
-                    (int) Math.round(d.bagDone * 100.0 / d.bagTotal), false);
+            int pct = (int) Math.round(d.bagDone * 100.0 / d.bagTotal);
+            rv.setTextViewText(R.id.wkBagHint,
+                    d.bagDone >= d.bagTotal ? "已经全部备好" : ("还差 " + (d.bagTotal - d.bagDone) + " 项"));
+            rv.setTextViewText(R.id.wkBagPct, pct + "%");
+            rv.setProgressBar(R.id.wkBagProgress, 100, pct, false);
         } else {
             rv.setTextViewText(R.id.wkBagNum, "—");
             rv.setTextViewText(R.id.wkBagLabel, "暂无清单");
+            rv.setTextViewText(R.id.wkBagHint, "打开 App 添加待产物品");
+            rv.setTextViewText(R.id.wkBagPct, "");
             rv.setProgressBar(R.id.wkBagProgress, 100, 0, false);
         }
         return rv;
